@@ -1,0 +1,81 @@
+import { Art, Label, Muted, Panel, Btn, OptionRow } from "widgets.slint";
+import { LineEdit, TextEdit, SpinBox, ComboBox } from "std-widgets.slint";
+
+export global Provider {
+    in-out property<[string]> titles;
+    in-out property<string> title;
+    in-out property<string> agent;
+    in-out property<string> hwid;
+    in-out property<string> url;
+    in-out property<string> quota;
+    in-out property<string> expire;
+    in-out property<float> progress;
+    in-out property<int> hours;
+    in-out property<bool> on-start;
+    in-out property<bool> disabled;
+    in-out property<bool> editing;
+    in-out property<bool> confirming;
+}
+export component Subscriptions inherits Rectangle {
+    in property<bool> en;
+    in-out property<int> current;
+    in-out property<int> replace-id;
+    in property<bool> busy;
+    in-out property<string> source;
+    callback action(string,int);
+    VerticalLayout{spacing:12px;
+        if root.replace-id<0 && Provider.titles.length>0:Panel{height:132px;
+            VerticalLayout{padding:15px;spacing:10px;
+                HorizontalLayout{height:41px;spacing:9px;
+                    ComboBox{model:Provider.titles;current-index<=>root.current;selected(_)=>{root.action("quota",0);}}
+                    Btn{width:128px;label:en ? "Refresh" : "Обновить";hit=>{root.action("refresh",0);}}
+                    Btn{width:142px;label:en ? "Refresh all" : "Обновить все";hit=>{root.action("refresh-all",0);}}
+                    Btn{width:120px;label:en ? "Manage" : "Изменить";selected:Provider.editing;hit=>{root.action("quota",0);Provider.editing=!Provider.editing;Provider.confirming=false;}}
+                }
+                HorizontalLayout{height:24px;
+                    Label{text:Provider.quota;font-size:14px;}
+                    Muted{text:Provider.expire;width:220px;horizontal-alignment:right;}
+                }
+                Rectangle{height:5px;border-radius:3px;background:Art.stroke;
+                    Rectangle{x:0;width:parent.width*Provider.progress;height:5px;border-radius:3px;background:Art.accent;animate width{duration:Art.long;}}
+                }
+            }
+        }
+        if !Provider.editing:VerticalLayout{spacing:10px;
+            Label{text:root.replace-id>=0 ? (en ? "Replace manual server" : "Замена ручного сервера") : en ? "Import a subscription or server" : "Добавить подписку или сервер";height:34px;font-size:19px;font-weight:600;}
+            Muted{text:root.replace-id>=0 ? (en ? "Paste a single server link or Xray JSON. The old settings stay in place until validation succeeds." : "Вставьте одну ссылку сервера или Xray JSON. Замена произойдёт только после проверки.") : en ? "Paste a URL, links, YAML or Xray JSON. You can also drop a file or a QR image." : "Вставьте URL, ссылки, YAML или Xray JSON. Можно перетащить файл или изображение QR.";height:24px;}
+            TextEdit{text<=>root.source;read-only:root.busy;}
+            HorizontalLayout{height:41px;spacing:10px;
+                if root.replace-id<0:Btn{width:174px;label:en ? "Clipboard / QR" : "Буфер обмена / QR";hit=>{root.action("clipboard",0);}}
+                if root.replace-id<0:Btn{width:152px;label:en ? "Open file / QR" : "Из файла / QR";hit=>{root.action("open",0);}}
+                Btn{width:115px;label:root.replace-id>=0 ? (en ? "Cancel" : "Отменить") : (en ? "Clear" : "Очистить");hit=>{if(!root.busy){root.source="";root.replace-id=-1;root.action("clear-import",0);}}}
+                Rectangle{}
+                Btn{width:214px;label:root.replace-id>=0 ? (en ? "Validate and replace" : "Проверить и заменить") : en ? "Validate & import" : "Проверить и добавить";selected:true;hit=>{root.action("import",0);}}
+            }
+        }
+        if Provider.editing:VerticalLayout{spacing:9px;
+            HorizontalLayout{height:37px;spacing:10px;Label{width:156px;text:en ? "Display name" : "Название";}LineEdit{text<=>Provider.title;placeholder-text:en ? "Use provider title" : "Название провайдера";}}
+            HorizontalLayout{height:37px;spacing:10px;Label{width:156px;text:"URL";}LineEdit{input-type:password;text<=>Provider.url;placeholder-text:en ? "Leave blank to keep current URL" : "Оставьте пустым, чтобы сохранить текущий URL";}}
+            HorizontalLayout{height:37px;spacing:10px;Label{width:156px;text:"User-Agent";}LineEdit{text<=>Provider.agent;placeholder-text:en ? "Use default" : "Общий для всех";}}
+            HorizontalLayout{height:37px;spacing:10px;Label{width:156px;text:"HWID";}LineEdit{input-type:password;text<=>Provider.hwid;placeholder-text:en ? "Use default" : "Общий для всех";}}
+            HorizontalLayout{height:39px;spacing:10px;
+                Muted{text:en ? "Update every (hours)   ·   0 disables scheduled updates" : "Интервал в часах   ·   0 отключает обновления по расписанию";}
+                SpinBox{width:136px;minimum:0;maximum:8760;value<=>Provider.hours;}
+            }
+            OptionRow{height:61px;title:en ? "Refresh on startup" : "Обновлять при запуске";hint:en ? "Runs only for enabled subscriptions" : "Только для включённых подписок";value<=>Provider.on-start;}
+            Rectangle{}
+            if !Provider.confirming:HorizontalLayout{height:41px;spacing:9px;
+                Btn{width:110px;label:en ? "Delete" : "Удалить";hit=>{Provider.confirming=true;}}
+                Btn{width:140px;label:Provider.disabled ? (en ? "Enable" : "Включить") : (en ? "Disable" : "Отключить");hit=>{root.action("toggle",0);}}
+                Rectangle{}
+                Btn{width:112px;label:en ? "Cancel" : "Отменить";hit=>{Provider.editing=false;root.action("quota",0);}}
+                Btn{width:146px;label:en ? "Save" : "Сохранить";selected:true;hit=>{root.action("edit-sub",0);}}
+            }
+            if Provider.confirming:HorizontalLayout{height:41px;spacing:10px;
+                Label{text:en ? "Remove this subscription and all of its servers?" : "Удалить подписку и все её серверы?";}
+                Btn{width:118px;label:en ? "Cancel" : "Отмена";hit=>{Provider.confirming=false;}}
+                Btn{width:118px;label:en ? "Delete" : "Удалить";selected:true;hit=>{root.action("remove-sub",0);}}
+            }
+        }
+    }
+}

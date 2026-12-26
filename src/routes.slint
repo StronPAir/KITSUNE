@@ -1,0 +1,271 @@
+import { ComboBox, LineEdit, TextEdit, ListView } from "std-widgets.slint";
+import { Art, Label, Muted, Panel, Btn } from "widgets.slint";
+
+export struct RouteRow {
+    index: int, summary: string, dest: string, active: bool, group: string
+}
+
+export global Routing {
+    in-out property<[string]> profiles;
+    in-out property<int> profile;
+    in-out property<string> new-profile;
+    in-out property<string> provider;
+    in-out property<bool> remote-available;
+    in-out property<string> provider-key;
+    in-out property<bool> specific;
+    in-out property<bool> original-specific;
+    in-out property<string> draft: "[]";
+    in-out property<string> baseline: "[]";
+    out property<bool> modified: draft != baseline || new-profile != "" || editing >= 0 || value != "" || specific != original-specific;
+    in-out property<bool> raw;
+    in-out property<[RouteRow]> rows;
+    in-out property<[RouteRow]> all-rows;
+    in-out property<string> query;
+    in-out property<string> message;
+    in-out property<string> conflicts;
+    in-out property<int> kind;
+    in-out property<string> value;
+    in-out property<string> group;
+    in-out property<int> destination;
+    in-out property<string> balancer;
+    in-out property<int> row: -1;
+    in-out property<int> editing: -1;
+    in-out property<int> drop-row: -1;
+    in-out property<bool> file-busy;
+}
+
+component RowAction inherits Rectangle {
+    in property<string> glyph;
+    in property<string> description;
+    callback hit();
+    width: 29px;
+    height: 30px;
+    border-radius: 6px;
+    background: tap.pressed ? Art.stroke : tap.has-hover || key.has-focus ? Art.wash : transparent;
+    animate background { duration: Art.quick; }
+    accessible-role: button;
+    accessible-label: root.description;
+    accessible-action-default => { root.hit(); }
+    Label {
+        text: root.glyph;
+        horizontal-alignment: center;
+        font-size: 15px;
+        color: tap.has-hover ? Art.accent : Art.muted;
+    }
+    key := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.hit(); return accept; }
+            return reject;
+        }
+    }
+    tap := TouchArea { mouse-cursor: pointer; clicked => { key.focus(); root.hit(); } }
+}
+
+export component Routes inherits Rectangle {
+    in property<bool> en;
+    in property<bool> saving;
+    callback action(string, int);
+    private property<int> hover-row: -1;
+    private property<int> confirmation: -1;
+    Timer {
+        interval: 4s;
+        running: root.confirmation >= 0;
+        triggered => { root.confirmation = -1; }
+    }
+    function op(n:int) { root.action("route", n); }
+    function replace-draft(n:int) {
+        if Routing.modified && root.confirmation != n {
+            root.confirmation = n;
+        } else {
+            root.confirmation = -1;
+            root.op(n);
+        }
+    }
+
+    VerticalLayout {
+        spacing: 9px;
+        HorizontalLayout {
+            height: 41px; spacing: 8px;
+            ComboBox {
+                width: 152px;
+                model: Routing.profiles;
+                enabled: !root.saving && !Routing.modified && !Routing.file-busy;
+                current-index <=> Routing.profile;
+                selected(_) => { root.op(1); }
+            }
+            LineEdit {
+                text <=> Routing.new-profile;
+                placeholder-text: root.en ? "Save as new profile" : "Имя нового профиля";
+            }
+            if Routing.provider != "": Btn {
+                width: 185px; selected: Routing.specific;
+                label: Routing.specific ? Routing.provider : (root.en ? "All subscriptions" : "Все подписки");
+                hit => { Routing.specific = !Routing.specific; }
+            }
+            Btn {
+                width: 160px;
+                label: root.confirmation == 2 ? (root.en ? "Replace?" : "Заменить?") : (root.en ? "Provider rules" : "От провайдера");
+                hit => { root.replace-draft(2); }
+            }
+        }
+        HorizontalLayout {
+            height: 41px; spacing: 7px;
+            Btn {
+                width: 94px; label: root.en ? "Rules" : "Правила";
+                selected: !Routing.raw; hit => { root.op(3); }
+            }
+            Btn { width: 80px; label: "JSON"; selected: Routing.raw; hit => { Routing.raw = true; } }
+            if !Routing.raw: LineEdit {
+                text <=> Routing.query;
+                placeholder-text: Art.font>15px
+                    ? (root.en ? "Host, IP or app:java" : "Домен, IP или app:java")
+                    : (root.en ? "Host, IP, app:java [udp 443]" : "Домен, IP, app:java [udp 443]");
+                edited(_) => { root.op(10); }
+                accepted(_) => { root.op(11); }
+            }
+            if !Routing.raw: Btn {
+                width: 112px; label: root.en ? "Explain" : "Проверить"; hit => { root.op(11); }
+            }
+            if Routing.raw: Rectangle { }
+            if Routing.remote-available: Btn {
+                width: 124px;
+                label: root.confirmation == 16 ? (root.en ? "Download?" : "Загрузить?") : "Autorouting";
+                hit => {
+                    if root.confirmation == 16 { root.confirmation = -1; root.action("remote-rules",0); }
+                    else { root.confirmation = 16; }
+                }
+            }
+            Btn { width: 90px; label: root.confirmation == 13 ? (root.en ? "Replace?" : "Точно?") : (root.en ? "Import" : "Импорт"); hit => { root.replace-draft(13); } }
+            Btn { width: 96px; label: root.en ? "Export" : "Экспорт"; hit => { root.op(12); } }
+        }
+        if !Routing.raw: HorizontalLayout {
+            height: 41px; spacing: 7px;
+            ComboBox {
+                width: 126px;
+                model: ["Domain", "Suffix", "Full", "Keyword", "Regexp", "IP / CIDR", "GeoIP", "GeoSite", "Process", "Port", "TCP", "UDP"];
+                current-index <=> Routing.kind;
+            }
+            if Routing.kind < 10: LineEdit {
+                text <=> Routing.value;
+                placeholder-text: ["example.org", "example.org", "www.example.org", "example",
+                    "^api[0-9]+", "10.0.0.0/8", "private", "category-ads-all", (Art.linux-os ? "firefox" : "App.exe"), "80,443,8000-8100"][Routing.kind];
+                accepted(_) => { root.op(4); }
+            }
+            LineEdit {
+                width: Routing.kind < 10 ? 102px : 185px;
+                text <=> Routing.group;
+                placeholder-text: root.en ? "Group" : "Группа";
+            }
+            ComboBox {
+                width: 118px;
+                model: ["Proxy", "Direct", "Block", "Balancer"];
+                current-index <=> Routing.destination;
+            }
+            if Routing.destination == 3: LineEdit {
+                width: 99px; text <=> Routing.balancer; placeholder-text: "Tag";
+            }
+            if Routing.kind >= 10: Rectangle { }
+            Btn {
+                width: 110px; selected: true;
+                label: Routing.editing >= 0 ? (root.en ? "Change" : "Изменить") : (root.en ? "Add" : "Добавить");
+                hit => { root.op(4); }
+            }
+        }
+        if Routing.raw: TextEdit { text <=> Routing.draft; }
+        if !Routing.raw && Routing.rows.length == 0: Panel {
+            VerticalLayout {
+                padding: 22px; spacing: 6px;
+                Rectangle { }
+                Label {
+                    height: 28px; horizontal-alignment: center; font-size: 18px; font-weight: 600;
+                    text: Routing.query != "" ? (root.en ? "No matches" : "Нет совпадений")
+                        : (root.en ? "Provider routing is intact" : "Действуют правила провайдера");
+                }
+                Muted {
+                    height: 24px; horizontal-alignment: center;
+                    text: Routing.query != "" ? (root.en ? "Clear the search field to see all rules." : "Очистите поиск, чтобы увидеть все правила.")
+                        : (root.en ? "Add a condition above or import a rule list." : "Добавьте условие выше или импортируйте список правил.");
+                }
+                Rectangle { }
+            }
+        }
+        if !Routing.raw && Routing.rows.length > 0: ListView {
+            for item[i] in Routing.rows: Rectangle {
+                height: 52px;
+                Rectangle {
+                    height: 48px; border-radius: 9px; clip: true;
+                    background: root.hover-row == i || item.index == Routing.editing ? Art.wash : Art.surface;
+                    animate background { duration: Art.quick; }
+                    HorizontalLayout {
+                        padding-left: 7px; padding-right: 7px; spacing: 4px;
+                        Rectangle {
+                            width: 28px;
+                            Image { width:16px; height:16px; source:@image-url("art/icons/menu.svg"); colorize:Art.muted; }
+                            drag := TouchArea {
+                                mouse-cursor: move;
+                                private property<length> origin;
+                                private property<int> end-row: max(0, min(Routing.rows.length - 1, i + round((self.mouse-y - self.origin)/52px)));
+                                pointer-event(event) => {
+                                    if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                                        self.origin = self.mouse-y;
+                                        root.hover-row = i;
+                                    } else if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
+                                        root.hover-row = -1;
+                                        if self.end-row != i {
+                                            Routing.row = item.index;
+                                            Routing.drop-row = Routing.rows[self.end-row].index;
+                                            root.op(9);
+                                        }
+                                    } else if event.kind == PointerEventKind.cancel {
+                                        root.hover-row = -1;
+                                    }
+                                }
+                                moved => { if self.pressed { root.hover-row = self.end-row; } }
+                            }
+                        }
+                        Muted { width: 31px; text: item.index + 1; horizontal-alignment: center; }
+                        RowAction {
+                            glyph: item.active ? "●" : "○";
+                            description: root.en ? "Toggle" : "Вкл. или выкл.";
+                            hit => { Routing.row = item.index; root.op(5); }
+                        }
+                        VerticalLayout {
+                            padding-top: 4px; padding-bottom: 4px;
+                            Label { text: item.summary; font-size: 14px; opacity: item.active ? 1 : 0.55; }
+                            if item.group != "": Muted { text: item.group; font-size: 12px; }
+                        }
+                        Label { width: 90px; text: item.dest; color: Art.accent; font-weight: 600; }
+                        for icon[k] in ["↑","↓","…","+","×"]: RowAction {
+                            glyph: icon;
+                            description: (root.en ? ["Move up","Move down","Edit","Duplicate","Delete"] : ["Выше","Ниже","Изменить","Копировать","Удалить"])[k];
+                            hit => { Routing.row = item.index; root.op([14,15,7,6,8][k]); }
+                        }
+                    }
+                }
+            }
+        }
+        Muted {
+            min-height: 22px; vertical-stretch: 0; wrap: word-wrap;
+            text: Routing.file-busy ? (root.en ? "File dialog…" : "Выбор файла…")
+                : root.confirmation >= 0 ? (root.en ? "Discard changes? Press the same button again." : "Сбросить изменения? Нажмите ту же кнопку ещё раз.")
+                : Routing.message != "" ? Routing.message
+                : Routing.raw ? (root.en ? "Select Rules to validate your JSON." : "Для проверки JSON откройте «Правила».")
+                : Routing.conflicts != "" ? Routing.conflicts
+                : Routing.modified ? (root.en ? "Apply or undo changes before switching profiles." : "Перед сменой профиля примените или отмените изменения.")
+                : (root.en ? "First match wins. Drag the handle to change priority." : "Срабатывает первое совпадение. Перетащите за значок слева для смены приоритета.");
+        }
+        HorizontalLayout {
+            height: 41px; spacing: 8px;
+            Btn { width: 112px; label: root.confirmation == 0 ? (root.en ? "Discard?" : "Сбросить?") : (root.en ? "Undo" : "Отменить"); hit => { root.replace-draft(0); } }
+            Muted {
+                text: Routing.specific ? (root.en ? "Apply for " : "Для подписки ") + Routing.provider
+                    : (root.en ? "Apply on next connection" : "Вступит в силу при следующем подключении");
+                horizontal-alignment: center;
+            }
+            Btn {
+                width: 153px; label: root.en ? "Apply" : "Применить"; selected: true;
+                hit => { root.action("rules",0); }
+            }
+        }
+    }
+}

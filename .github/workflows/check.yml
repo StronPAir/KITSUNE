@@ -1,0 +1,42 @@
+name: KITSUNE desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+    paths: ['src/**', 'vendor/**', 'Cargo.*', 'build.rs', 'kitsune.rc', '*.ps1', 'setup.rs', 'linux/**', '.github/workflows/check.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_BUILD_JOBS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update
+      - run: cargo +stable metadata --locked --format-version 1 --no-deps
+      - if: runner.os == 'Linux'
+        run: |
+          cargo +stable test --locked --profile linux --no-run
+          sudo unshare --net -- runuser -u "$(id -un)" -- "$(command -v cargo)" +stable test --locked --offline --profile linux -- --test-threads=1
+          cargo +stable build --locked --profile linux
+          sha256sum target/linux/kitsune
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./verify-ui-source.ps1
+          cargo +stable test -j1 --locked -- --test-threads=1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo +stable build --release --locked -j1 --target-dir target/windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash target/windows/release/kitsune.exe -Algorithm SHA256
+          ./preview.ps1 -Still
+          ./preview.ps1 -Measure
+          if (!(Test-Path target/k04/preview/summary-bench.json)) { throw 'No benchmark results' }

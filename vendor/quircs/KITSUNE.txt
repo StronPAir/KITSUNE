@@ -1,0 +1,1 @@
+Upstream quircs 0.10.3 from the crates.io source cache, unchanged src. Build rlib only. Request std explicitly to share num-traits and thiserror features with Slint.

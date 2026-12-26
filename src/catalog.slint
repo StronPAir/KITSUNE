@@ -1,0 +1,147 @@
+import { Art, Label, Muted, Panel, Btn, Impulse } from "widgets.slint";
+import { LineEdit, ListView, ComboBox } from "std-widgets.slint";
+
+export struct ServerRow {
+    id:int, title:string, subtitle:string, latency:string, favorite:bool,
+    country:string, quality:int, chosen:bool, manual:bool, origin:int,
+}
+export global Catalog {
+    in-out property<[ServerRow]> rows;
+    in-out property<[string]> protocols;
+    in-out property<string> search;
+    in-out property<int> sort;
+    in-out property<int> protocol;
+    in-out property<bool> favorites;
+    in-out property<int> edit-id:-1;
+    in-out property<string> edit-title;
+    in-out property<string> samples;
+    in-out property<bool> manual;
+    in-out property<bool> removing;
+}
+// Draw a small subset directly so these flags also work without emoji fonts.
+// Unknown or more complex designs retain their ISO code.
+export component CountryMark inherits Rectangle {
+    in property<string> code;
+    property<bool> stripes: code=="DE" || code=="NL" || code=="RU" || code=="AT" || code=="FR" || code=="IT" || code=="BE" || code=="RO" || code=="IE" || code=="LU" || code=="HU" || code=="BG" || code=="EE" || code=="LT" || code=="AM" || code=="YE" || code=="CI" || code=="NG" || code=="ML" || code=="GN" || code=="UA" || code=="PL" || code=="ID" || code=="MC";
+    property<bool> vertical: code=="FR" || code=="IT" || code=="BE" || code=="RO" || code=="IE" || code=="CI" || code=="NG" || code=="ML" || code=="GN";
+    property<int> bands: (code=="UA" || code=="PL" || code=="ID" || code=="MC") ? 2 : 3;
+    property<bool> nordic:code=="SE" || code=="FI" || code=="DK" || code=="NO" || code=="IS";
+    width:32px;height:21px;border-radius:4px;clip:true;
+    background:code=="JP" || code=="FI" ? #fff : code=="SE" ? #006aa7 : code=="IS" ? #02529c : code=="NO" || code=="DK" ? #c60c30 : code=="CH" ? #da291c : Art.hover;
+    if stripes:Rectangle{
+        for n in root.bands:Rectangle{
+            x:root.vertical ? n*parent.width/root.bands : 0px;
+            y:root.vertical ? 0px : n*parent.height/root.bands;
+            width:root.vertical ? parent.width/root.bands : parent.width;
+            height:root.vertical ? parent.height : parent.height/root.bands;
+            background:root.code=="DE" ? [#101010,#dd0000,#ffce00][n] :
+                root.code=="NL" ? [#ae1c28,#fff,#21468b][n] :
+                root.code=="RU" ? [#fff,#0039a6,#d52b1e][n] :
+                root.code=="AT" ? [#ed2939,#fff,#ed2939][n] :
+                root.code=="FR" ? [#002395,#fff,#ed2939][n] :
+                root.code=="IT" ? [#009246,#fff,#ce2b37][n] :
+                root.code=="BE" ? [#101010,#fdda24,#ef3340][n] :
+                root.code=="RO" ? [#002b7f,#fcd116,#ce1126][n] :
+                root.code=="IE" ? [#169b62,#fff,#ff883e][n] :
+                root.code=="LU" ? [#ed2939,#fff,#00a1de][n] :
+                root.code=="HU" ? [#ce2939,#fff,#477050][n] :
+                root.code=="BG" ? [#fff,#00966e,#d62612][n] :
+                root.code=="EE" ? [#0072ce,#111,#fff][n] :
+                root.code=="LT" ? [#fdb913,#006a44,#c1272d][n] :
+                root.code=="AM" ? [#d90012,#0033a0,#f2a800][n] :
+                root.code=="YE" ? [#ce1126,#fff,#111][n] :
+                root.code=="CI" ? [#f77f00,#fff,#009e60][n] :
+                root.code=="NG" ? [#008751,#fff,#008751][n] :
+                root.code=="ML" ? [#14b53a,#fcd116,#ce1126][n] :
+                root.code=="GN" ? [#ce1126,#fcd116,#009460][n] :
+                root.code=="UA" ? [#0057b7,#ffdd00][n] :
+                root.code=="PL" ? [#fff,#dc143c][n] :
+                root.code=="ID" ? [#ce1126,#fff][n] :
+                root.code=="MC" ? [#ce1126,#fff][n] : Art.hover;
+        }
+    }
+    if nordic:Rectangle{
+        property<color> cross-color:root.code=="FI" ? #003580 : root.code=="SE" ? #fecc00 : #fff;
+        Rectangle{x:9px;width:4px;background:parent.cross-color;}
+        Rectangle{y:8.5px;height:4px;background:parent.cross-color;}
+        if root.code=="NO" || root.code=="IS":Rectangle{
+            property<color> line:root.code=="NO" ? #00205b : #dc1e35;
+            Rectangle{x:10px;width:2px;background:parent.line;}
+            Rectangle{y:9.5px;height:2px;background:parent.line;}
+        }
+    }
+    if code=="JP":Rectangle{width:12px;height:12px;border-radius:6px;background:#bc002d;}
+    if code=="CH":Rectangle{
+        Rectangle{width:12px;height:4px;background:#fff;}
+        Rectangle{width:4px;height:12px;background:#fff;}
+    }
+    if !stripes && !nordic && code!="JP" && code!="CH":Muted{text:root.code;horizontal-alignment:center;font-weight:650;}
+    accessible-role:text;accessible-label:code;
+}
+export component Servers inherits Rectangle {
+    in property<bool> en;
+    in property<bool> testing;
+    in property<bool> dense;
+    callback action(string,int);
+    property<length> row-height:dense ? 49px : 63px;
+    move:=Impulse{}
+    VerticalLayout {spacing:10px;
+        HorizontalLayout{height:41px;spacing:9px;
+            LineEdit{text<=>Catalog.search;placeholder-text:Art.font>15px ? (en ? "Search servers" : "Поиск серверов") : (en ? "Search by name, location or protocol" : "Название, страна или протокол");edited(_)=>{action("filter",0);}}
+            Btn{width:128px;label:en ? "★  Favorites" : "★  Избранное";selected:Catalog.favorites;hit=>{Catalog.favorites=!Catalog.favorites;action("filter",0);}}
+            Btn{width:105px;label:testing ? (en ? "Cancel" : "Отменить") : (en ? "Test TCP" : "Пинг TCP");hit=>{action("ping",0);}}
+            Btn{width:148px;label:en ? "Pick fastest" : "Самый быстрый";selected:true;hit=>{action("best",0);}}
+        }
+        HorizontalLayout{height:36px;spacing:9px;
+            ComboBox{width:203px;model:en ? ["Original order","By latency","By name","By country","By subscription"] : ["Исходный порядок","По задержке","По имени","По стране","По подписке"];current-index<=>Catalog.sort;selected(_)=>{action("filter",1);move.fire();}}
+            ComboBox{width:178px;model:Catalog.protocols;current-index<=>Catalog.protocol;selected(_)=>{action("filter",0);}}
+            Muted{text:(en ? "Shown   " : "Показано   ")+Catalog.rows.length;horizontal-alignment:right;}
+        }
+        if Catalog.rows.length==0:Panel{Muted{text:root.en ? "No matching servers" : "Нет подходящих серверов";horizontal-alignment:center;}}
+        if Catalog.rows.length>0:ListView{
+            for row[idx] in Catalog.rows:Rectangle{
+                height:root.row-height;
+                Rectangle{
+                    y:clamp(row.origin - idx,-3,3)*root.row-height*move.offset;
+                    height:root.row-height - 4px;
+                    border-radius:Art.radius*0.65;
+                    if row.chosen:Rectangle{x:0;width:3px;height:24px;border-radius:1.5px;background:Art.accent;}
+                    background:row.chosen ? Art.wash : choose.has-hover ? Art.hover : Art.surface;
+                    animate background{duration:Art.quick;}
+                    HorizontalLayout{padding-left:6px;padding-right:10px;spacing:10px;
+                        Rectangle{width:38px;Label{text:row.favorite ? "★" : "☆";color:row.favorite ? #e9af45 : Art.muted;horizontal-alignment:center;font-size:21px;}
+                        TouchArea{mouse-cursor:pointer;clicked=>{root.action("star",row.id);}}}
+                        Rectangle{width:38px;CountryMark{code:row.country;}}
+                        VerticalLayout{padding-top:root.dense ? 2px : 7px;padding-bottom:root.dense ? 2px : 7px;
+                            Label{text:row.title;font-weight:600;}
+                            Muted{text:row.subtitle;font-size:12px;}
+                        }
+                        Rectangle{width:22px;for n in 3:Rectangle{width:4px;height:6px + n*4px;x:n*6px;y:parent.height/2 + 6px - self.height;border-radius:2px;background:n<row.quality ? (row.quality>1 ? #43bf9f : #eaa563) : Art.stroke;}}
+                        Muted{text:row.latency;width:75px;horizontal-alignment:right;}
+                        Rectangle{width:40px;Label{text:"•••";horizontal-alignment:center;}}
+                    }
+                    choose:=TouchArea{x:46px;width:parent.width - 96px;mouse-cursor:pointer;clicked=>{root.action("pick",row.id);}
+                        pointer-event(e)=>{if(e.button==PointerEventButton.right && e.kind==PointerEventKind.up){root.action("detail",row.id);}}}
+                    TouchArea{x:parent.width - 50px;width:50px;mouse-cursor:pointer;clicked=>{root.action("detail",row.id);}}
+                }
+            }
+        }
+        if Catalog.edit-id>=0:Panel{height:Catalog.manual ? 154px : 109px;clip:true;animate height{duration:Art.quick;}
+            VerticalLayout{padding:10px;spacing:6px;
+                Muted{text:(root.en ? "Recent TCP measurements   " : "Последние замеры TCP   ")+Catalog.samples;}
+                HorizontalLayout{spacing:8px;
+                    LineEdit{text<=>Catalog.edit-title;accepted(_)=>{root.action("rename",Catalog.edit-id);}}
+                    Btn{width:154px;label:root.en ? "Save name" : "Сохранить имя";hit=>{root.action("rename",Catalog.edit-id);}}
+                    Btn{width:104px;label:root.en ? "Close" : "Закрыть";hit=>{Catalog.edit-id=-1;}}
+                }
+                if Catalog.manual:HorizontalLayout{height:41px;spacing:8px;
+                    if !Catalog.removing:Btn{label:root.en ? "Replace configuration" : "Заменить конфигурацию";hit=>{root.action("edit-manual",Catalog.edit-id);}}
+                    if !Catalog.removing:Btn{label:root.en ? "Remove server" : "Удалить сервер";hit=>{Catalog.removing=true;}}
+                    if Catalog.removing:Label{text:root.en ? "Remove this manual server?" : "Удалить этот сервер?";}
+                    if Catalog.removing:Btn{width:128px;label:root.en ? "Cancel" : "Отмена";hit=>{Catalog.removing=false;}}
+                    if Catalog.removing:Btn{width:128px;label:root.en ? "Remove" : "Удалить";hit=>{root.action("remove-manual",Catalog.edit-id);}}
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="300" viewBox="0 0 430 300">
+<defs>
+<linearGradient id="fur" x1="0" x2="0.7" y1="0" y2="1"><stop stop-color="#ffeac4"/><stop offset=".38" stop-color="#ff8152"/><stop offset="1" stop-color="#ba2446"/></linearGradient>
+<linearGradient id="shadow" x1=".2" y1="0" x2=".8" y2=".9"><stop stop-color="#ec5640"/><stop offset="1" stop-color="#621b44"/></linearGradient>
+<linearGradient id="ivory" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#fffddd"/><stop offset=".6" stop-color="#ffdbad"/><stop offset="1" stop-color="#ed7e64"/></linearGradient>
+</defs>
+<!-- silhouettes of intertwined flame tails -->
+<path fill="url(#shadow)" d="M206 236C317 206 222 94 354 49C332 97 387 187 268 232Z"/>
+<path fill="url(#fur)" d="M220 224C298 190 255 90 354 49C323 80 350 138 297 148C319 139 326 130 331 121Q313 186 220 224Z"/>
+<path fill="url(#ivory)" d="M271 134Q291 68 354 49Q328 79 340 118Q333 111 330 96Q323 121 304 133Q313 119 311 103Q287 115 271 134"/>
+<path fill="url(#shadow)" d="M215 227C288 232 312 170 359 154Q402 139 407 105C439 220 331 258 215 227Z"/>
+<path fill="url(#fur)" d="M236 231C316 202 303 168 371 149Q402 139 407 105C407 191 299 222 236 231Z"/>
+<path fill="url(#ivory)" d="M333 171C362 142 395 155 407 105Q426 166 364 194Q382 177 381 167Q361 180 345 180L357 167Z"/>
+<path fill="url(#fur)" d="M215 222C260 159 174 108 264 21Q248 51 272 88C315 162 251 202 215 222Z"/>
+<path fill="url(#shadow)" d="M225 215Q268 164 247 103Q280 127 268 165Q261 190 225 215"/>
+<path fill="url(#ivory)" d="M215 125C208 77 248 34 264 21Q250 58 272 88L257 78L266 113Q251 106 236 83Q219 104 215 125"/>
+<path fill="url(#fur)" d="M225 226C316 186 359 270 420 187C411 251 347 278 225 226Z"/>
+<path fill="url(#ivory)" d="M339 237Q365 224 385 218L373 217Q405 211 420 187Q407 234 339 237"/>
+<!-- body and folded hind leg -->
+<path fill="url(#fur)" d="M160 111Q189 91 199 128C219 157 270 166 262 216L281 229L211 241L169 230Q132 189 160 111"/>
+<path fill="url(#shadow)" d="M201 233C171 189 221 159 248 188Q221 176 210 200Q249 184 262 216L274 229Z"/>
+<path fill="#511937" d="M156 188L184 232L176 241H140L145 235L157 232Z"/>
+<path fill="url(#ivory)" d="M145 118Q147 130 129 151L140 147L131 164L142 162Q136 178 165 209L174 183L186 187L181 163Q197 167 203 161L181 128Z"/>
+<path fill="url(#fur)" d="M171 163Q174 191 179 231L165 235L162 240H196Q188 207 194 182Z"/>
+<path fill="#6a2540" d="M177 215L179 231L165 235L162 240H196L192 222Z"/>
+<!-- face -->
+<path fill="#b33341" d="M131 107L134 64L165 96Z"/>
+<path fill="url(#fur)" d="M86 118L122 105L137 88L155 85L196 52L195 99L211 120L195 117L211 135L178 127L167 143L104 132Z"/>
+<path fill="#551933" d="M164 95Q176 70 192 61L185 99L174 92L166 107Z"/>
+<path fill="#ffe1bb" d="M168 92Q177 72 192 61L181 85Z"/>
+<path fill="url(#ivory)" d="M87 119Q120 129 138 112Q155 98 184 108L168 113Q179 126 197 127L179 130Q180 140 194 147Q154 144 106 132Z"/>
+<path fill="#24172c" d="M85 117L100 116L94 125Z M123 106Q136 109 148 100L136 111L128 111Z"/>
+<path stroke="#b33341" stroke-width="2" fill="none" d="M113 126Q124 127 134 120M140 118L153 110"/>
+<path fill="#5b193b" d="M148 145Q182 153 197 128L205 140Q177 162 148 150Z"/>
+<path fill="#ffce74" d="M154 148L160 155L154 163L148 155Z"/>
+<path fill="#fb4b45" d="M197 132Q236 99 266 125Q293 147 326 127C301 160 261 137 246 129Q223 122 203 144Z"/>
+<path fill="#f54242" d="M197 133C228 115 263 170 294 152C260 186 228 130 203 143Z"/>
+</svg>

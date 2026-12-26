@@ -1,0 +1,58 @@
+[package]
+name = "kitsune"
+version = "0.6.0"
+edition = "2024"
+
+[dependencies]
+slint = {version="1", default-features=false, features=["std","backend-winit","renderer-software","compat-1-2","unstable-winit-030"]}
+rusqlite = {version="0.37", features=["bundled","backup"]}
+serde_json="1"
+base64="0.22"
+url="2"
+tokio={version="1",features=["rt","time","net"]}
+serde_yaml="0.9"
+
+regex="1"
+image={version="0.25", default-features=false, features=["png","jpeg"]}
+raw-window-handle="0.6"
+chrono={version="0.4",default-features=false,features=["clock"]}
+quircs={path="vendor/quircs"}
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc="0.2"
+ring="0.17.14"
+zbus="5.19"
+
+[target.'cfg(windows)'.dependencies]
+sha2="0.10"
+windows-service="0.8"
+windows-sys={version="0.61",features=["Win32_Security_Cryptography","Win32_System_Memory","Win32_UI_Shell","Win32_UI_WindowsAndMessaging","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_System_Threading","Win32_Security","Win32_System_SystemInformation","Win32_System_Power","Win32_UI_Controls_Dialogs","Win32_Graphics_Gdi","Win32_System_Registry","Win32_System_LibraryLoader","Win32_UI_Input_KeyboardAndMouse","Win32_System_Diagnostics_ToolHelp","Win32_System_ProcessStatus","Win32_System_JobObjects","Win32_Graphics_Dwm","Win32_UI_Controls","Win32_System_DataExchange","Win32_Storage_FileSystem"]}
+[dev-dependencies]
+image={version="0.25", default-features=false, features=["bmp"]}
+qrcode={version="0.14",default-features=false}
+
+[profile.release]
+lto="thin"
+strip=true
+codegen-units=1
+panic="abort"
+
+# Limit per-unit LLVM memory on four-core machines. These overrides leave
+# the shared dependency cache reusable across successive client builds.
+[profile.release.package.kitsune]
+codegen-units=32
+opt-level="s"
+
+
+
+
+
+[profile.linux]
+inherits="release"
+opt-level=1
+lto=false
+codegen-units=16
+
+[patch.crates-io]
+# Wayland needs a full repaint for each resized SHM buffer (see vendor/softbuffer/KITSUNE.md).
+softbuffer = { path = "vendor/softbuffer" }

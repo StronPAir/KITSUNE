@@ -1,0 +1,33 @@
+/target/
+/dist/
+/previews/
+/KITSUNE-[0-9]*/
+/SHA256SUMS*.txt
+/preview-error.txt
+/BUILD-STATUS.txt
+/build-*-*.txt
+/ЗАПУСТИТЬ KITSUNE *.cmd
+/ПОСМОТРЕТЬ ДИЗАЙН.cmd
+/ГДЕ EXE.txt
+*.exe
+*.dll
+*.pdb
+*.zip
+*.tar.gz
+*.dat
+*.rgba
+*.log
+*.bak
+*.sqlite*
+*.db
+*.db-*
+*.backup
+*.key
+*.pem
+*.pfx
+.env
+.env.*
+/src/crypt1.bin
+/.idea/
+/.vscode/
+__pycache__/

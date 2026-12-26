@@ -1,0 +1,155 @@
+export global Art {
+ in-out property<bool> linux-os;
+
+ out property<string> face:linux-os ? "Inter" : "Segoe UI";
+ in-out property<int> theme: 0;
+ in-out property<bool> windows-light;
+ out property<bool> light: theme==9 || (theme==10 && windows-light);
+ in-out property<int> motion: 2;
+ in-out property<float> speed: 100;
+ in-out property<bool> soft: true;
+ in-out property<bool> ambient: false;
+ in-out property<bool> scenery: true;
+ in-out property<bool> suspended;
+ in-out property<bool> custom;
+ in-out property<bool> bright-ink;
+ in-out property<float> art-opacity:1;
+ in-out property<color> accent-override;
+ in-out property<int> radius-value: 16;
+ in-out property<int> font-value: 15;
+ in-out property<float> tension: 155;
+ in-out property<float> damping: 17;
+ in-out property<float> intensity: 1;
+ in-out property<float> parallax: 0.6;
+ in-out property<float> shade: 0.05;
+ in-out property<int> particles: 9;
+ in-out property<int> fps: 30;
+ in-out property<bool> has-wallpaper;
+ in-out property<image> wallpaper;
+ in-out property<image> soft-wallpaper;
+ in-out property<float> blur;
+ pure callback spring(float, float, float) -> float;
+ out property<length> font:font-value * 1px;
+ out property<color> accent: custom ? accent-override : light ? #ae421c : [#ff9569,#acb2ff,#f7a4c5,#ff6772,#5ce6e6,#eee860,#85cdff,#65dcaf,#ffb488,#ae421c,#ff9569][theme];
+ out property<color> ink: (custom ? bright-ink : light) ? #ffffff : #13151f;
+ out property<color> text:light ? #15213a : #f5f6fb;
+ out property<color> muted:light ? #515b72 : #adb8ce;
+ out property<color> dark:light ? #f3f5fa : [#0d1019,#0c1021,#18111a,#190e16,#090f1c,#100e1a,#0a1322,#081513,#000,#fafaff,#0d1019][theme];
+ out property<color> base:light ? #ffffff : theme==8 ? #050505 : dark.mix(#455378,0.92);
+ out property<color> surface:light ? #ffffff : theme==8 ? #090909 : dark.mix(#525e7e,0.88);
+ out property<color> wash:surface.mix(accent,light ? 0.91 : 0.89);
+ out property<color> stroke:light ? #d9deeb : surface.mix(#abc1eb,0.89);
+ out property<color> hover:surface.mix(accent,0.94);
+ out property<length> radius:soft ? radius-value * 1px : 4px;
+ out property<bool> animated:motion!=0 && !suspended;
+ out property<duration> quick:!animated ? 0ms : 165ms * 100 / speed;
+ out property<duration> long:!animated ? 0ms : (motion==1 ? 300ms : motion==2 ? 580ms : 790ms) * 100 / speed;
+ pure public function curve(t:float)->float {
+    if (!animated || t>=1 || t<=0) {return t;}
+    if (motion==1) {return t*t*(3 - 2*t);}
+    return 1 + (spring(t * (motion==2 ? 0.72 : 0.92),tension * (motion==3 ? 1.65 : 1),damping * (motion==3 ? 0.66 : 1)) - 1) * min(1,(1 - t)*6);
+ }
+}
+export component Label inherits Text{color:Art.text;font-size:Art.font;vertical-alignment:center;overflow:elide;}
+export component Muted inherits Label{font-size:Art.font - 2px;color:Art.muted;}
+export component Panel inherits Rectangle{background:Art.surface;border-radius:Art.radius;border-color:Art.stroke;border-width:1px;animate background,border-color,border-radius{duration:Art.quick;}}
+export component Btn inherits Rectangle{
+ in property<string> label;
+ in property<string> tip;
+ in property<bool> tip-above;
+ private property<bool> pointer-focus;
+ private property<bool> focused:key.has-focus;
+ changed focused => { if (!focused) { pointer-focus=false; } }
+ in property<image> icon;
+ in property<bool> selected;
+ callback hit();
+ height:41px; min-width:34px;
+ property<float> lift:area.has-hover ? 1 : 0;
+ animate lift {duration:Art.quick;easing:ease-out;}
+ property<float> pressed:area.pressed ? 1 : 0;
+ animate pressed{duration:Art.quick * 0.6;}
+ Rectangle{
+ x:parent.pressed*3px;y:parent.pressed*3px - parent.lift*2px;
+ width:parent.width - parent.pressed*6px;height:parent.height - parent.pressed*3px;
+ background: root.selected ? Art.accent : area.has-hover ? Art.hover : Art.surface;
+ animate background {duration:Art.quick;}
+ border-radius:Art.radius*0.56;border-width:1px;border-color:root.selected || area.has-hover || key.has-focus ? Art.accent : Art.stroke;
+ if root.icon.width>0:Image{width:18px;height:18px;source:root.icon;colorize:root.selected ? Art.ink : Art.text;}
+ if root.icon.width==0:Label{text:root.label;color:root.selected ? Art.ink : Art.text;font-weight:600;font-size:14px;horizontal-alignment:center;}}
+ if root.tip!="" && (area.has-hover || (key.has-focus && !root.pointer-focus)) && !Art.suspended:Rectangle{
+    z:3;y:root.tip-above ? -self.height - 6px : parent.height + 6px;
+    x:parent.width - self.width;
+    width:tip-text.preferred-width + 24px;height:34px;background:Art.surface;
+    drop-shadow-color:#0004;drop-shadow-blur:8px;drop-shadow-offset-y:3px;
+    border-color:Art.accent.with-alpha(0.55);border-width:1px;border-radius:8px;
+    tip-text:=Label{font-size:13px;text:root.tip;horizontal-alignment:center;}
+ }
+ accessible-role:button;accessible-label:tip!="" ? tip : label; accessible-action-default=>{root.hit();}
+ key:=FocusScope{key-pressed(e)=>{if(e.text==Key.Return || e.text==" "){root.hit();return accept;}return reject;}}
+ area:=TouchArea{mouse-cursor:pointer;clicked=>{root.pointer-focus=true;key.focus();root.hit();}}
+}
+export component OptionRow inherits Panel{
+ in property<string> title;in property<string> hint;in-out property<bool> value;
+ accessible-role:switch;accessible-label:title;accessible-checkable:true;accessible-checked:value;
+ accessible-action-default=>{root.value=!root.value;}
+ height:68px;border-radius:Art.radius*0.65;
+ background:hit.has-hover || key.has-focus ? Art.hover : Art.surface;
+ VerticalLayout{padding-left:18px;padding-right:90px;padding-top:10px;padding-bottom:10px;Label{text:root.title;}Muted{text:root.hint;font-size:min(Art.font - 2px,13px);wrap:word-wrap;}}
+ property<float> f:value ? 1 : 0;
+ animate f{duration:Art.long;easing:linear;}
+ property<float> t:value ? Art.curve(f) : 1 - Art.curve(1 - f);
+ Rectangle{x:parent.width - 68px;width:46px;height:24px;border-radius:12px;background:root.value ? Art.accent : Art.stroke;
+ animate background{duration:Art.quick;}
+ Rectangle{x:4px + 22px*root.t;width:16px + 5px*sin(root.f*180deg);height:16px;border-radius:8px;background:root.value ? Art.ink : Art.muted;}}
+ key:=FocusScope{key-pressed(e)=>{if(e.text==Key.Return || e.text==" "){root.value=!root.value;return accept;}return reject;}}
+ hit:=TouchArea{mouse-cursor:pointer;clicked=>{key.focus();root.value=!root.value;}}
+}
+// One-shot displacement: bounded, with no background timer after settling.
+export component Impulse inherits Rectangle{
+ width:0px;height:0px;
+ private property<bool> flip:false;
+ private property<float> phase:flip ? 1 : 0;
+ animate phase {duration:Art.long;easing:linear;}
+ out property<float> progress:flip ? phase : 1 - phase;
+ out property<float> offset:1 - Art.curve(progress);
+ public function fire(){flip=!flip;}
+}
+
+export component Vista inherits Rectangle {
+ in property<bool> active;
+ in property<bool> small;
+ in property<float> drift;
+ in property<float> lean;
+ background:#0b1423;clip:true;
+ if Art.scenery: Image {
+    width:parent.width + 12px;height:parent.height + 4px;
+    x:-6px - root.lean*10px*Art.parallax;y:-2px;
+    source:Art.has-wallpaper ? Art.wallpaper : @image-url("art/moon.jpg");
+    image-fit:cover;horizontal-alignment:right;opacity:Art.art-opacity;animate opacity{duration:Art.quick;}
+ }
+ if Art.scenery && Art.has-wallpaper && Art.blur>0:Image{
+    width:parent.width + 12px;height:parent.height + 4px;
+    x:-6px - root.lean*10px*Art.parallax;y:-2px;
+    source:Art.soft-wallpaper;image-fit:cover;horizontal-alignment:right;
+    opacity:Art.blur*Art.art-opacity;
+ }
+ Rectangle{background:#010916.with-alpha(Art.shade);}
+ Rectangle{background:root.small ? @linear-gradient(90deg,#050c1af8 0%, #061020b5 49%, #06102022 100%) : @linear-gradient(90deg,#070e1cce 0%,#09142440 42%,transparent 72%);}
+ Rectangle{background:@linear-gradient(0deg,#37dfad25,transparent 71%);opacity:active ? 1 : 0;animate opacity{duration:Art.long;}}
+ if Art.ambient && Art.animated && Art.particles>0 && Art.scenery:Rectangle{
+    Rectangle{
+      width:parent.width*0.68;height:parent.height*0.21;
+      x:parent.width*(0.39 + 0.06*sin(root.drift*360deg)*Art.intensity);
+      y:parent.height*0.68;
+      background:@linear-gradient(0deg,transparent 0%,#ffb8a211 48%,transparent 100%);
+      opacity:0.65 + 0.28*sin(root.drift*360deg);
+    }
+    for i in Art.particles:Rectangle{
+      property<float> phase:mod(root.drift + i * 0.173,1);
+      x:parent.width * (0.36 + mod(i*0.153,0.62)) + sin(phase*360deg + i*51deg)*11px*Art.intensity;
+      y:parent.height * (1 - phase);
+      width:mod(i,5)==1 ? 7px : 2px + mod(i*13,3)*1px;height:mod(i,5)==1 ? 3px : self.width;border-radius:self.width/2;
+      background:mod(i,3)==1 ? #ffb89d : #fff1bd;opacity:max(0,sin(phase*180deg))*0.86;
+    }
+ }
+}

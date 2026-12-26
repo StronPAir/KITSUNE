@@ -1,0 +1,648 @@
+import { Palette, LineEdit, TextEdit, ScrollView, SpinBox, ComboBox, Slider } from "std-widgets.slint";
+import { Art, Label, Muted, Panel, Btn, OptionRow, Vista, Impulse } from "widgets.slint";
+import { Routes, Routing, RouteRow } from "routes.slint";
+import { Apps, AppPicker, AppEntry } from "apps.slint";
+import { Servers, CountryMark, Catalog, ServerRow } from "catalog.slint";
+import { Subscriptions, Provider } from "providers.slint";
+export { Art, Routing, RouteRow, AppPicker, AppEntry, Provider, Catalog, ServerRow }
+export component App inherits Window {
+ title:root.paused ? "KITSUNE" : "KITSUNE    ·    "+root.phase-label;icon:@image-url("art/mark.svg");background:Art.dark;
+ default-font-family:Art.face;default-font-size:Art.font;
+ width:(compact ? 410px : 1060px) * min(scale,scale-limit) / 100;
+ height:(compact ? 620px : 728px) * min(scale,scale-limit) / 100;
+ in-out property<int> scale-limit:120;
+ in-out property<int> scale:100;
+ in-out property<int> theme <=> Art.theme;
+ in-out property<int> motion <=> Art.motion;
+ in-out property<float> tempo <=> Art.speed;
+ in-out property<bool> ambient <=> Art.ambient;
+ in-out property<bool> scenery <=> Art.scenery;
+ in-out property<bool> rounded <=> Art.soft;
+ in-out property<bool> custom <=> Art.custom;
+ in-out property<int> preset-slot;
+ in-out property<bool> mirror;
+ in-out property<float> art-opacity <=> Art.art-opacity;
+ in-out property<bool> local-socks;
+ in-out property<bool> local-http;
+ in-out property<int> socks-port:10808;
+ in-out property<int> http-port:10809;
+ in-out property<string> proxy-user;
+ in-out property<string> proxy-password;
+ in-out property<string> accent-text;
+ in-out property<int> radius-value <=> Art.radius-value;
+ in-out property<int> font-value <=> Art.font-value;
+ in-out property<int> particles <=> Art.particles;
+ in-out property<int> fps <=> Art.fps;
+ in-out property<float> tension <=> Art.tension;
+ in-out property<float> damping <=> Art.damping;
+ in-out property<float> blur <=> Art.blur;
+ in-out property<float> shade <=> Art.shade;
+ in-out property<float> intensity <=> Art.intensity;
+ in-out property<float> parallax <=> Art.parallax;
+ in-out property<bool> eco;
+ in-out property<bool> battery:true;
+ in-out property<bool> reduce-motion:true;
+ in-out property<bool> on-battery;
+ in-out property<bool> reduced;
+ in-out property<bool> only;
+ in-out property<bool> start-hidden;
+ in-out property<bool> notify;
+ in-out property<bool> show-graph:true;
+ in-out property<bool> rail;
+ in-out property<bool> dense;
+ in-out property<bool> registered;
+ in-out property<bool> startup-available;
+ in-out property<bool> paused;
+ in-out property<bool> compact;
+ in-out property<int> replay;
+ in-out property<string> build-version;
+ in-out property<bool> awaiting-auth;
+ in-out property<bool> verified;
+ in-out property<int> phase;
+ in-out property<bool> busy;
+ in-out property<int> download-percent:-1;
+ in-out property<string> versions;
+ in-out property<string> report;
+ in-out property<string> averages;
+ in-out property<string> address-info;
+ in-out property<string> log-filter;
+ in-out property<[float]> outgoing;
+ in-out property<bool> restoring;
+ in-out property<string> flash;
+ in-out property<int> notices;
+ in-out property<int> replace-id:-1;
+ in-out property<int> report-mode;
+ in-out property<string> breakdown;
+ 
+ callback action(string,int);
+ in-out property<string> dropped;
+ callback drop-file(string);
+ callback elapsed()->float;
+ callback work-elapsed()->float;
+ property<float> drift:0;
+ Timer {interval:1000ms / max(10, Art.fps);running:!root.paused && Art.animated && Art.ambient && Art.scenery && Art.particles>0 && (root.page==0 || (root.page==6 && root.section==4));triggered=>{root.drift=mod(root.drift+root.elapsed()*root.tempo/100/14,1);}}
+ arrival:=Impulse{}
+ demo:=Impulse{}
+ 
+ state-change:=Impulse{}
+ changed replay=>{demo.fire();}
+ function leave-apps(){
+   if (root.page!=6 || root.section!=2) && (AppPicker.source!=0 || AppPicker.busy) {AppPicker.command(0);}
+ }
+ changed page=>{leave-apps();arrival.fire();action("visibility",0);}
+ changed monitor=>{action("visibility",0);}
+ changed section=>{leave-apps();arrival.fire();if(root.section==4 && root.page==6){action("visibility",0);}}
+ changed scenery=>{if(root.scenery && !root.paused){action("visibility",0);}}
+ changed phase=>{state-change.fire();}
+ private property<bool> quiet:paused || gaming || eco || (battery && on-battery) || (reduce-motion && reduced);
+ changed quiet=>{Art.suspended=quiet;}
+ private property<ColorScheme> field-scheme: Art.light ? ColorScheme.light : ColorScheme.dark;
+ changed field-scheme=>{Palette.color-scheme=field-scheme;}
+ init=>{Art.suspended=quiet;Palette.color-scheme=field-scheme;}
+ in-out property<bool> en;
+ out property<bool> online:phase==3;
+ in-out property<bool> conflict;
+ in-out property<bool> guard;
+ in-out property<bool> linux-os <=> Art.linux-os;
+ in-out property<bool> ru-split;
+ in-out property<int> discord-route;
+ in-out property<[string]> service-names;
+ in-out property<[int]> service-modes;
+ in-out property<bool> short-udp;
+ in-out property<string> policy-caption;
+ in-out property<bool> reconnect-needed;
+ in-out property<bool> legacy-discord;
+ in-out property<int> discord-block-row;
+ in-out property<int> page;
+ in-out property<int> selected;
+ in-out property<string> country;
+ in-out property<string> server;
+ in-out property<string> info;in-out property<string> agent;in-out property<string> history;in-out property<string> resources;
+ in-out property<string> status;
+ in-out property<string> traffic:"—";
+
+ in-out property<string> source;
+
+ in-out property<[float]> chart;
+ in-out property<image> plot;
+
+ in-out property<int> section;
+ in-out property<bool> mini;
+ in-out property<bool> hotkeys;
+ in-out property<string> open-key:"K";
+ in-out property<string> toggle-key:"V";
+ in-out property<bool> auto-connect;
+ in-out property<bool> retry-wake;
+ in-out property<bool> retry-link;
+ in-out property<bool> watch-socks;
+ in-out property<bool> retry-lost;
+ in-out property<bool> fallback;
+ in-out property<bool> logging:true;
+ in-out property<bool> privacy;
+ in-out property<float> work-progress;
+ in-out property<bool> gaming;
+ changed gaming=>{action("visibility",0);}
+ in-out property<bool> monitor;
+ in-out property<bool> sniff;
+ in-out property<bool> lan-direct;
+ in-out property<bool> block-ipv6;
+ in-out property<bool> send-id;
+ in-out property<bool> bypass;
+ in-out property<bool> close-mini;
+ in-out property<int> mtu;
+ in-out property<int> timeout;
+ in-out property<int> jobs;
+ in-out property<string> dns;
+ in-out property<bool> capture-dns;
+ in-out property<bool> fake-dns;
+ in-out property<string> doh;
+ in-out property<string> processes;
+ in-out property<string> networks;
+ in-out property<string> spec;
+ in-out property<string> latency;
+ in-out property<string> uptime:"00:00:00";
+ in-out property<string> downloaded:"0 MB";
+ in-out property<string> uploaded:"0 MB";
+ in-out property<string> count;
+
+ in-out property<[string]> providers <=> Provider.titles;
+ in-out property<int> provider;
+
+ out property<bool> pending:phase==1 || phase==2 || phase==4 || phase==6;
+ in-out property<bool> testing;
+ property<[string]> headings:en ? ["Overview","Servers","Subscriptions","Routing","Statistics","Activity","Settings"] : ["Обзор","Серверы","Подписки","Маршрутизация","Статистика","Журнал","Настройки"];
+
+ property<[string]> phases:en ? ["Disconnected","Connecting","Checking tunnel","Connected","Reconnecting","Connection error","Disconnecting"] : ["Отключено","Подключение","Проверка","Подключено","Восстановление","Ошибка связи","Отключение"];
+ property<string> phase-label:linux-os && phase==1 ? (en ? "Preparing" : "Подготовка") : linux-os && phase==2 && awaiting-auth ? (en ? "Permission" : "Разрешение") : phase==3 && linux-os && !verified ? (en ? "TUN active" : "TUN активен") : phases[phase];
+ property<string> button-label:phase==5 ? (en ? "Retry" : "Повторить") : phase==1 || phase==2 || phase==4 ? (en ? "Stop" : "Остановить") : pending ? phase-label : online ? (en ? "Disconnect" : "Отключить") : (en ? "Connect" : "Подключить");
+ property<color> phase-color:[Art.light ? #ff986f : Art.accent,#ffd097,#85caff,#77e9c3,#c6acff,#ff818a,#dbc5b1][phase];
+
+ property<[string]> categories:en ? ["General","TUN","Apps","Updates","Appearance","Motion","Data","Network","Connection","DNS","Routing","Subscriptions","Security","Shortcuts","Notifications","Performance","About","Services"] : ["Общие","TUN","Приложения","Обновления","Оформление","Анимации","Данные","Сеть","Подключение","DNS","Маршрутизация","Подписки","Безопасность","Горячие клавиши","Уведомления","Производительность","О программе","Сервисы"];
+ pure callback find-settings(string)->[int];
+ private property<length> menu-step:clamp(floor((root.height - 121px) / 18px)*1px,29px,36px);
+ private property<string> search;
+ private property<[int]> matches:find-settings(search);
+ HorizontalLayout{
+ if !compact && page==6:Rectangle{
+    width:root.width<1000px ? 204px : 226px;background:Art.base;
+    VerticalLayout{padding:13px;spacing:8px;
+      Btn{label:en ? "←   Back to overview" : "←   Вернуться к обзору";hit=>{page=0;search="";}}
+      LineEdit{height:38px;text<=>root.search;placeholder-text:en ? "Find a setting" : "Найти настройку";}
+      if root.matches.length==0:Muted{text:en ? "No results" : "Ничего не найдено";height:42px;horizontal-alignment:center;}
+      ScrollView{content-height:root.matches.length*root.menu-step;
+        VerticalLayout{height:root.matches.length*root.menu-step;padding-right:7px;
+          for k in root.matches:Rectangle{height:root.menu-step;border-radius:8px;
+            background:section==k ? Art.wash : target.has-hover || key.has-focus ? Art.hover : transparent;
+            Label{x:10px;width:parent.width - 12px;text:root.categories[k];font-size:14px;font-weight:section==k ? 650 : 400;color:section==k ? Art.accent : Art.text;}
+            accessible-role:button;accessible-label:root.categories[k];accessible-action-default=>{section=k;}
+            key:=FocusScope{key-pressed(e)=>{if(e.text==Key.Return || e.text==" "){section=k;return accept;}return reject;}}
+            target:=TouchArea{mouse-cursor:pointer;clicked=>{key.focus();section=k;}}
+          }
+        }
+      }
+    }
+ }
+ if !compact && page!=6 : Rectangle{
+ z:1;width:root.rail ? 76px : root.width<1000px ? 198px : 218px;background:Art.base; Rectangle{x:parent.width - 1px;width:1px;background:Art.stroke;}
+ Rectangle{x:16px;y:102px + 53px*root.page;height:48px;width:parent.width - 32px;border-radius:Art.radius*0.68;background:Art.wash;
+ animate y {duration:Art.long*0.72;easing:cubic-bezier(0.22,0.82,0.22,1.12);}
+ Rectangle{x:0;width:3px;height:20px;border-radius:2px;background:Art.accent;}}
+ VerticalLayout{padding:16px;spacing:5px;
+ Rectangle{height:81px;
+ Image{x:root.rail ? 2px : 8px;source:@image-url("art/mark.svg");width:40px;height:40px;}
+ if !root.rail:Label{x:57px;text:"KITSUNE";letter-spacing:2px;font-size:19px;font-weight:800;}}
+ for title[i] in headings:Rectangle{
+ height:48px;border-radius:11px;background:i==page ? transparent : nav.has-hover ? Art.hover : transparent;
+ animate background{duration:Art.quick;}
+ 
+ Image{x:root.rail ? 16px : 18px;width:18px;height:18px;source:[@image-url("art/icons/home.svg"),@image-url("art/icons/servers.svg"),@image-url("art/icons/feed.svg"),@image-url("art/icons/routing.svg"),@image-url("art/icons/stats.svg"),@image-url("art/icons/journal.svg"),@image-url("art/icons/settings.svg")][i];colorize:i==page ? Art.accent : Art.muted;}
+ if !root.rail:Label{x:root.width<1000px ? 40px : nav.has-hover ? 51px : 47px;animate x{duration:Art.quick;easing:ease-out;}
+ width:parent.width - self.x - 3px;font-size:min(Art.font,root.width<1000px ? 14px : 15px);text:title;color:i==page ? Art.text : Art.muted;font-weight:i==page ? 600 : 400;}
+ accessible-role:button;accessible-label:title;accessible-action-default=>{page=i;}
+ border-color:Art.accent;border-width:nav-key.has-focus ? 1px : 0px;
+ private property<bool> pointer-focus;
+ private property<bool> focused:nav-key.has-focus;
+ changed focused => { if (!self.focused) { self.pointer-focus=false; } }
+ nav-key:=FocusScope{key-pressed(e)=>{if(e.text==Key.Return || e.text==" "){page=i;return accept;}return reject;}}
+ nav:=TouchArea{mouse-cursor:pointer;clicked=>{parent.pointer-focus=true;nav-key.focus();page=i;}}
+ if root.rail && (nav.has-hover || (nav-key.has-focus && !self.pointer-focus)):Rectangle{
+   x:48px;width:168px;height:35px;background:Art.surface;border-color:Art.stroke;border-width:1px;border-radius:8px;
+   Label{text:title;horizontal-alignment:center;font-size:14px;}
+ }
+ }
+ Rectangle{}
+ Btn{label:root.rail ? "↙" : en ? "Compact view" : "Компактный вид";hit=>{page=0;compact=true;}}
+ Rectangle{height:55px;Muted{x:8px;text:root.rail ? "KS" : "KITSUNE    /    "+root.build-version;letter-spacing:1px;font-size:11px;}}
+ }}
+ Rectangle{horizontal-stretch:1;height:root.height;clip:true;background:Art.dark;animate background{duration:Art.quick;}
+ VerticalLayout{x:0;y:arrival.offset*13px*Art.intensity;width:parent.width;height:parent.height;padding:compact ? 17px : root.width<1000px ? 16px : 26px;spacing:root.height<680px ? 9px : 13px;
+ // Stack the entire header above later siblings, including the INCY banner.
+ Rectangle{height:42px;z:2;
+ HorizontalLayout{height:42px;spacing:10px;
+ Label{text:compact ? "KITSUNE" : page==6 ? categories[section] : headings[page];font-size:compact ? 18px : 23px;font-weight:650;}
+ if (page==3 || page==0) && !compact:Btn{width:120px;label:en ? "Services" : "Сервисы";hit=>{page=6;section=17;search="";}}
+ if page==0 && !compact:Muted{width:132px;text:count;horizontal-alignment:right;}
+ if compact:Btn{width:80px;icon:@image-url("art/icons/expand.svg");tip:en ? "Expand window" : "Развернуть окно";hit=>{compact=false;}}
+ if !compact:Btn{width:44px;icon:@image-url("art/icons/palette.svg");tip:en ? "Appearance" : "Оформление";hit=>{page=6;section=4;}}
+ if !compact && page!=6:Btn{width:44px;icon:@image-url("art/icons/menu.svg");tip:en ? "Toggle sidebar" : "Ширина меню";selected:root.rail;hit=>{if(!root.busy){root.rail=!root.rail;action("layout",0);}}}
+ if !compact:Btn{width:46px;label:en ? "RU" : "EN";tip:en ? "Русский" : "English";hit=>{if(!root.busy){en=!en;action("save",0);}}}
+ }}
+ if conflict && page==0:Rectangle{height:39px;border-radius:10px;background:#352b2b;border-color:#574033;border-width:1px;
+ Label{x:14px;width:parent.width - 28px;text:compact ? (en ? "Disconnect INCY first" : "Сначала отключите INCY") : (en ? "INCY is active. Disconnect it before connecting." : "INCY активен. Сначала отключите его туннель.");font-size:14px;color:#ffca91;}}
+ if page==0:Rectangle{border-radius:Art.radius;clip:true;background:Art.dark;
+ property<float> lean:track.has-hover && Art.animated ? track.mouse-x/self.width - 0.5 : 0;
+ animate lean {duration:Art.quick;easing:ease-out;}
+ Vista{width:parent.width;height:parent.height;small:root.compact;drift:root.drift;active:root.online;lean:parent.lean;}
+ track:=TouchArea{}
+ VerticalLayout{padding:compact ? 18px : 28px;spacing:5px;
+ HorizontalLayout{height:22px;spacing:11px;
+ Rectangle{width:9px;height:9px;border-radius:5px;background:root.phase-color;
+ Rectangle{width:parent.width + 10px + 22px*abs(state-change.offset);height:self.width;border-radius:self.width/2;border-width:1px;border-color:Art.accent;opacity:0.45;}}
+ Label{text:(compact ? "TUN" : root.policy-caption) + "    ·    "+uptime;letter-spacing:1px;font-size:12px;color:#f0dfe5;font-weight:600;}}
+ Rectangle{height:compact ? 41px : 54px;clip:true;
+ Label{x:0;y:state-change.offset*32px;text:root.phase-label;color:#fff8f4;height:parent.height;width:parent.width;font-weight:700;font-size:compact ? 24px : 34px;}}
+ if root.reconnect-needed && root.online:Label{text:en ? "Reconnect to apply changes" : "Изменения после переподключения";font-size:14px;color:#ffca91;height:22px;}
+ Label{text:spec;color:#d9d4df;font-size:14px;height:22px;}
+ Rectangle{}
+ HorizontalLayout{height:56px;spacing:8px;
+ if root.mirror:Rectangle{}
+ Rectangle{width:compact ? (root.width<395px ? 176px : 195px) : 220px;height:56px;
+ property<float> hover:go.has-hover ? 1 : 0;animate hover{duration:Art.quick;}
+ property<float> pressed:go.pressed ? 1 : 0;animate pressed{duration:Art.quick*0.45;}
+ Rectangle{width:parent.width + parent.hover*5px - parent.pressed*10px;height:parent.height - parent.pressed*4px;
+ x:root.phase==5 ? sin(state-change.progress*1080deg)*abs(state-change.offset)*9px : 0px;
+ y:parent.pressed*3px - parent.hover*3px - state-change.offset*6px;
+ border-radius:Art.radius*0.75;background:root.phase-color;
+ drop-shadow-color:online ? #47dbb24a : Art.accent.with-alpha(0.27);drop-shadow-blur:18px;drop-shadow-offset-y:5px;
+ animate background{duration:Art.quick;}
+ Image{x:20px;width:20px;height:20px;source:root.pending ? @image-url("art/icons/clock.svg") : root.phase==5 ? @image-url("art/icons/retry.svg") : @image-url("art/icons/power.svg");colorize:root.phase==0 && Art.custom && !Art.light ? Art.ink : #211721;}
+ Label{x:53px;width:parent.width - 58px;text:root.button-label;color:root.phase==0 && Art.custom && !Art.light ? Art.ink : #151420;font-weight:700;font-size:16px;}}
+ accessible-role:button;accessible-label:root.button-label;
+ accessible-action-default=>{if(!root.busy || root.phase==1){root.action("connect",0);}}
+ connection-key:=FocusScope{key-pressed(e)=>{if(e.text==Key.Return || e.text==" "){if(!root.busy || root.phase==1){root.action("connect",0);}return accept;}return reject;}}
+ Rectangle{background:transparent;border-radius:Art.radius*0.75;border-width:connection-key.has-focus ? 2px : 0px;border-color:#fff;}
+ go:=TouchArea{mouse-cursor:root.busy && root.phase!=1 ? wait : pointer;clicked=>{if(!root.busy || root.phase==1){connection-key.focus();root.action("connect",0);}}}}
+ if root.online && root.linux-os:Btn{tip-above:true;width:compact ? 98px : 168px;label:compact ? "HTTPS" : (en ? "Check HTTPS" : "Проверить HTTPS");tip:en ? "Test chatgpt.com via TUN" : "Проверить chatgpt.com через TUN";hit=>{if(!root.busy){action("https",0);}}}
+ if !root.mirror:Rectangle{}
+ }
+ }}
+ if page==0:Panel{height:76px;background:pick.has-hover ? Art.hover : Art.surface;
+ HorizontalLayout{padding:15px;spacing:14px;
+ Rectangle{width:40px;CountryMark{code:root.country;}}
+ VerticalLayout{Muted{text:compact ? (en ? "Server" : "Сервер") : (en ? "Selected server" : "Выбранный сервер");}Label{text:server;font-weight:600;font-size:16px;}}
+ Muted{text:latency;width:compact ? 66px : 90px;font-size:14px;color:Art.text;horizontal-alignment:right;}
+ Label{text:"›";width:20px;font-size:26px;color:Art.muted;}}
+ pick:=TouchArea{mouse-cursor:pointer;clicked=>{compact=false;page=1;}}}
+ if (page==0 && root.show-graph) || page==4:Panel{height:root.page==0 && root.chart.length==0 ? 99px : compact ? 122px : 150px;
+ HorizontalLayout{padding:root.page==0 && root.chart.length==0 ? 12px : 18px;spacing:18px;
+ VerticalLayout{spacing:5px;
+ HorizontalLayout{height:23px;Label{text:en ? "Traffic" : "Трафик";font-weight:600;}Muted{text:traffic=="—" ? "" : traffic;color:Art.text;font-size:14px;horizontal-alignment:right;}}
+ Rectangle{clip:true;
+ for h in [0.15,0.5,0.85]:Rectangle{visible:root.chart.length>0;y:parent.height*h;height:1px;background:Art.stroke;}
+ if root.chart.length>0:Rectangle{
+    init=>{reveal.fire();}
+    reveal:=Impulse{}
+    Image{source:root.plot;width:parent.width;height:parent.height;image-fit:fill;
+       y:reveal.offset*10px;opacity:clamp(1 - reveal.offset,0,1);}
+ }
+ if root.chart.length==0:Muted{text:online ? (en ? "Waiting for traffic" : "Ожидание трафика") : (en ? "Traffic will appear when connected" : "График появится после подключения");horizontal-alignment:center;}}
+ if root.chart.length>0:HorizontalLayout{height:16px;Muted{text:en ? "Last minute" : "Последняя минута";}Muted{text:en ? "Now" : "Сейчас";horizontal-alignment:right;}}
+ }
+ if !compact && (root.page==4 || root.chart.length>0):Rectangle{width:1px;background:Art.stroke;}
+ if !compact && (root.page==4 || root.chart.length>0):VerticalLayout{width:167px;Muted{text:en ? "↓   Download" : "↓   Получено";color:Art.light ? #117060 : #80dfce;}Label{text:downloaded;font-size:20px;font-weight:600;}Muted{text:en ? "↑   Upload" : "↑   Отправлено";color:Art.accent;}Label{text:uploaded;font-size:20px;font-weight:600;}}
+ }}
+
+ if page==1:Servers{en:root.en;testing:root.testing;dense:root.dense;action(what,n)=>{ root.action(what,n); }}
+ if page==2:Subscriptions{en:root.en;replace-id<=>root.replace-id;busy:root.busy;current<=>root.provider;source<=>root.source;action(what,n)=>{ root.action(what,n); }}
+ if page==3:Routes{saving:root.busy;en:root.en;action(what,n)=>{ root.action(what,n); }}
+ if page==4:VerticalLayout{spacing:11px;
+   Label{text:averages;height:32px;font-size:16px;font-weight:600;}
+   Panel{height:74px;VerticalLayout{padding:12px;Label{text:resources;font-size:14px;wrap:word-wrap;}}}
+   HorizontalLayout{height:41px;spacing:8px;
+     for name[k] in (en ? ["History","By server","By subscription"] : ["История","По серверам","По подпискам"]):Btn{
+       label:name;selected:root.report-mode==k;hit=>{root.report-mode=k;root.action("report",0);}
+     }
+   }
+   Panel{VerticalLayout{padding:12px;spacing:6px;
+      Label{text:report;font-size:14px;height:23px;font-weight:600;}
+      TextEdit{text:breakdown;read-only:true;}
+   }}
+   HorizontalLayout{height:41px;spacing:10px;
+      if root.phase==0 || root.phase==5:Btn{width:208px;label:en ? "Connect to last server" : "Последний сервер";hit=>{action("last-session",0);}}
+      if root.online:Btn{width:165px;label:en ? "Check external IP" : "Проверить IP";hit=>{action("probe",0);}}
+      if root.online:Btn{width:155px;label:en ? "DNS lookup" : "Проверить DNS";hit=>{action("dns-test",0);}}
+      Muted{text:address-info;horizontal-alignment:right;}
+   }
+ }
+ if page==5:VerticalLayout{spacing:12px;
+    HorizontalLayout{spacing:12px;height:41px;
+      LineEdit{text<=>log-filter;placeholder-text:en ? "Filter events" : "Поиск по событиям";edited(_)=>{action("logs",0);}}
+      Btn{width:116px;label:en ? "Clear" : "Очистить";hit=>{action("clear-logs",0);}}
+      Btn{width:204px;label:en ? "Export diagnostics" : "Экспорт диагностики";hit=>{action("diagnostics",0);}}
+    }
+    Panel{VerticalLayout{padding:18px;TextEdit{text:history;read-only:true;}}}
+    Muted{text:en ? "Private configuration data is excluded from the report" : "Содержимое профиля и адреса не попадают в отчёт";height:24px;}
+ }
+
+ if page==6:VerticalLayout{spacing:11px;
+ if section==0:ScrollView{content-height:335px;VerticalLayout{height:335px;padding-right:10px;spacing:10px;
+ HorizontalLayout{height:41px;spacing:9px;Label{text:en ? "Interface language" : "Язык интерфейса";}Btn{width:115px;label:"Русский";selected:!en;hit=>{en=false;}}Btn{width:115px;label:"English";selected:en;hit=>{en=true;}}}
+ if startup-available:HorizontalLayout{height:52px;spacing:10px;
+    Muted{wrap:word-wrap;text:en ? "System sign-in · applies immediately. Tunnel requires elevation." : "При входе в систему · сразу. Для туннеля нужны права администратора.";}
+    Btn{width:218px;selected:registered;label:registered ? (en ? "Remove startup entry" : "Убрать из автозапуска") : (en ? "Start at login" : "Добавить в автозапуск");hit=>{action("register-startup",0);}}
+ }
+ OptionRow{height:60px;title:en ? "Start in compact view" : "Запускать в компактном режиме";hint:en ? "Show connection and traffic only" : "Только подключение, сервер и трафик";value<=>mini;}
+ OptionRow{height:60px;title:en ? "Close to tray" : "Закрывать в трей";hint:en ? "Use Exit below to quit" : "Для полного выхода используйте кнопку «Выйти» внизу";value<=>close-mini;}
+ OptionRow{height:60px;title:en ? "Start in tray" : "Запускать в трее";hint:en ? "Keep the main window hidden" : "Скрывать окно до открытия через трей";value<=>start-hidden;}
+ Rectangle{}
+ }}
+ if section==1:ScrollView{content-height:ru-split ? 405px : 320px;VerticalLayout{height:ru-split ? 405px : 320px;padding-right:10px;spacing:10px;
+ HorizontalLayout{height:43px;spacing:16px;Label{text:"MTU    ·    1280 – 9000";}SpinBox{width:205px;minimum:1280;maximum:9000;value<=>mtu;}}
+ OptionRow{height:60px;title:en ? "Selective VPN · Russia" : "Выборочный VPN · Россия";hint:!linux-os ? (en ? "Russian sites and LAN direct, other traffic via VPN by default" : "Сайты РФ и локальная сеть напрямую, остальное по умолчанию через VPN") : en ? "Russian sites and selected Zapret hosts direct, others via VPN" : "Сайты РФ и часть списка Zapret напрямую, остальное через VPN";value<=>ru-split;}
+ if ru-split:VerticalLayout{height:100px;spacing:4px;
+  HorizontalLayout{height:38px;spacing:8px;Label{text:"Discord";}
+   ComboBox{width:285px;model:root.legacy-discord ?
+    (en ? ["Direct · Zapret","Via VPN","Provider rules","Legacy · domains + UDP"] : ["Напрямую · Zapret","Через VPN","Правила провайдера","Прежний · домены + UDP"]) :
+    (en ? ["Direct · Zapret","Via VPN","Provider rules"] : ["Напрямую · Zapret","Через VPN","Правила провайдера"]);
+    current-index<=>root.discord-route;}
+  }
+  Muted{height:52px;wrap:word-wrap;text:root.discord-route==0 ?
+    (root.discord-block-row>0 ?
+      (en ? "Rules through #" + root.discord-block-row + " can override Discord. Otherwise direct via Xray TUN. Zapret is not guaranteed." : "Правила по №" + root.discord-block-row + " могут изменить маршрут. Иначе напрямую через TUN Xray. Работа Zapret не гарантирована.") :
+      (en ? "Recognized domains and apps go direct via Xray TUN. Zapret is not guaranteed." : "Распознанные домены и приложения идут напрямую через TUN Xray. Работа Zapret не гарантирована.")) :
+    (en ? "Custom rules and app exclusions take priority. Unknown traffic follows general rules." : "Свои правила и исключения приложений важнее. Неопознанный трафик идёт по общим правилам.");}
+ }
+ if !ru-split:Muted{height:45px;wrap:word-wrap;text:en ? "Provider and custom rules apply. Full tunneling is not guaranteed." : "Правила провайдера и ваши правила. Полный туннель не гарантирован. Для Discord нет автоисключения.";}
+ OptionRow{height:60px;title:en ? "Domain detection" : "Распознавание доменов";hint:en ? "Use HTTP, TLS and QUIC metadata for routing" : "Метаданные HTTP, TLS и QUIC для маршрутизации";value<=>sniff;}
+ Muted{text:en ? "Applied on next connection" : "Изменения вступят в силу при следующем подключении";height:24px;}
+ Rectangle{}
+ }}
+ if section==17:VerticalLayout{spacing:9px;
+   if !ru-split:Panel{height:110px;VerticalLayout{padding:14px;spacing:10px;
+      Muted{wrap:word-wrap;text:en ? "Service routes apply only in selective mode. Your current rules stay in effect." : "Маршруты сервисов доступны в выборочном режиме. Сейчас действуют ваши правила и профиль сервера.";}
+      Btn{height:38px;label:en ? "Open TUN settings" : "Открыть настройки TUN";hit=>{section=1;}}
+   }}
+   if ru-split:Panel{height:91px;VerticalLayout{padding:13px;spacing:5px;
+      HorizontalLayout{height:36px;spacing:10px;
+        Label{text:"Discord / Vesktop";color:Art.accent;font-weight:650;}
+        ComboBox{width:218px;model:root.legacy-discord ?
+            (en ? ["Direct · Zapret","Via VPN","Provider rules","Legacy · UDP"] : ["Напрямую · Zapret","Через VPN","Правила провайдера","Прежний · UDP"]) :
+            (en ? ["Direct · Zapret","Via VPN","Provider rules"] : ["Напрямую · Zapret","Через VPN","Правила провайдера"]);
+            current-index<=>root.discord-route;}
+      }
+      Muted{wrap:word-wrap;font-size:13px;text:root.discord-route==0 ? (en ? "Direct via Xray TUN. Zapret is not guaranteed." : "Напрямую через TUN Xray. Работа Zapret не гарантирована.") :
+        (en ? "App and domain detection can miss some connections." : "Часть соединений может остаться нераспознанной.");}
+   }}
+   if ru-split:ScrollView{content-height:root.service-names.length*54px;
+     for name[i] in root.service-names:Rectangle{
+        y:i*54px;height:53px;width:parent.width;
+        Rectangle{height:1px;y:parent.height - 1px;background:Art.stroke;}
+        HorizontalLayout{padding-left:12px;padding-right:14px;spacing:10px;
+          VerticalLayout{spacing:1px;padding-top:5px;padding-bottom:5px;
+            Label{font-size:15px;font-weight:600;text:name=="RU" ? (root.en ? "Russian services" : "Российские сервисы") :
+                name=="LAN" ? (root.en ? "Local network" : "Локальная сеть") : name;}
+            Muted{font-size:12px;text:root.service-modes[i]!=0 ? (root.en ? "Manual route" : "Свой маршрут") :
+                name=="RU" ? (root.en ? "Direct · domains and GeoIP" : "Напрямую · домены и GeoIP") :
+                name=="LAN" ? (root.en ? "Direct · private ranges" : "Напрямую · частные сети") :
+                root.linux-os && (name=="YouTube" || name=="Twitch") ? (root.en ? "Zapret list and port or general rules" : "Списки и порты Zapret или общие правила") :
+                i>=3 && i<=5 ? (root.en ? "VPN · AI domains" : "VPN · домены ИИ") :
+                (root.en ? "General rules · foreign traffic via VPN" : "Общие правила · за рубеж через VPN");}
+          }
+          ComboBox{width:218px;height:36px;
+            model:root.en ? ["Automatic","Direct","Via VPN","Block"] : ["Автоматически","Напрямую","Через VPN","Блокировать"];
+            current-index:root.service-modes[i];selected(value)=>{root.service-modes[i]=self.current-index;}
+          }
+        }
+     }
+   }
+   if ru-split:Muted{height:46px;wrap:word-wrap;text:root.discord-block-row>0 && root.discord-route==0 ?
+       (en ? "Rules through #" + root.discord-block-row + " may override Discord. Save and reconnect." : "Правила по №" + root.discord-block-row + " могут изменить маршрут Discord. Сохраните и переподключитесь.") :
+       (en ? "Custom rules and app exclusions may take priority. Save and reconnect. Only traffic reaching Xray is affected." : "Свои правила и исключения могут быть важнее. Только для трафика в Xray. Сохраните и переподключитесь.");}
+   if !ru-split:Rectangle{}
+ }
+ if section==2:Apps{ en:root.en; processes<=>root.processes; networks<=>root.networks; bypass<=>root.bypass; only<=>root.only; }
+ if section==3:ScrollView{content-height:288px;VerticalLayout{height:288px;padding-right:10px;spacing:10px;
+ Label{text:en ? "Manual updates from GitHub" : "Ручное обновление с GitHub";height:42px;}
+ Btn{label:en ? "Check versions" : "Проверить версии";hit=>{action("check",0);}}
+ Btn{label:"Xray-core   ↗";hit=>{action("xray",0);}}
+ Btn{label:"GeoIP  +  GeoSite   ↗";hit=>{action("geo",0);}}
+ Muted{text:root.download-percent<0 ? versions : root.download-percent==100 ? (en ? "Downloaded · verifying files…" : "Загружено · проверка файлов…") : (en ? "Download  " : "Загрузка  ")+root.download-percent+"%";height:48px;wrap:word-wrap;}
+ Rectangle{}
+ }}
+ if section==4:ScrollView{content-height:601px;VerticalLayout{height:601px;padding-right:12px;spacing:10px;
+    HorizontalLayout{height:90px;spacing:16px;
+      Rectangle{width:250px;clip:true;border-radius:Art.radius;
+        Vista{drift:root.drift;lean:demo.offset;}}
+      VerticalLayout{spacing:6px;
+        Label{text:en ? "Color scheme" : "Цветовая схема";font-weight:600;}
+        ComboBox{model:["KITSUNE","Midnight","Sakura","Crimson","Neon Tokyo","Cyberpunk","Arctic Blue","Emerald","AMOLED Black",en ? "Light" : "Светлая",en ? "System" : "Системная"];current-index<=>theme;selected(_)=>{custom=false;accent-text="";demo.fire();}}
+      }
+      VerticalLayout{width:157px;spacing:7px;
+        Btn{label:en ? "Accent color" : "Цвет акцента";selected:true;hit=>{action("color",0);}}
+        LineEdit{text<=>accent-text;placeholder-text:"#RRGGBB";accepted(_)=>{action("hex",0);}}
+      }
+    }
+    HorizontalLayout{height:42px;spacing:9px;
+       Muted{text:en ? "Radius" : "Радиус";} SpinBox{width:100px;minimum:0;maximum:26;value<=>radius-value;}
+       Muted{text:en ? "Font (px)" : "Шрифт (px)";} SpinBox{width:100px;minimum:13;maximum:17;value<=>font-value;}
+       Muted{text:en ? "Scale (%)" : "Масштаб (%)";} SpinBox{width:100px;minimum:90;maximum:120;value<=>scale;}
+    }
+    HorizontalLayout{spacing:10px;height:60px;
+       OptionRow{height:60px;title:en ? "Narrow sidebar" : "Узкое меню";hint:en ? "Icons only" : "Только значки";value<=>rail;}
+       OptionRow{height:60px;title:en ? "Dense rows" : "Плотный список";hint:en ? "Server list density" : "Компактные строки серверов";value<=>dense;}
+    }
+    HorizontalLayout{spacing:10px;height:60px;
+       OptionRow{height:60px;title:en ? "Landscape" : "Пейзаж";hint:en ? "Background artwork" : "Фоновая иллюстрация";value<=>scenery;}
+       OptionRow{height:60px;title:en ? "Traffic graph" : "График трафика";hint:en ? "On the overview" : "На главном экране";value<=>show-graph;}
+    }
+    HorizontalLayout{height:41px;spacing:12px;
+       Btn{width:172px;label:en ? "Choose picture" : "Выбрать фон";hit=>{action("wallpaper",0);}}
+       Muted{text:en ? "Dim" : "Затемнение";width:85px;}
+       Slider{minimum:0;maximum:0.85;value<=>shade;}
+       Btn{width:142px;label:en ? "Original" : "Вернуть лису";hit=>{action("default-bg",0);}}
+    }
+    if Art.has-wallpaper:HorizontalLayout{height:36px;spacing:10px;
+       Muted{width:160px;text:en ? "Wallpaper blur" : "Размытие фона";}
+       Slider{minimum:0;maximum:1;value<=>root.blur;}
+       Muted{width:65px;text:round(root.blur*100)+"%";}
+    }
+    HorizontalLayout{height:36px;spacing:10px;
+       Muted{width:111px;text:en ? "Art opacity" : "Видимость";}
+       Slider{minimum:0;maximum:1;value<=>root.art-opacity;}
+       Btn{width:174px;label:en ? "Right controls" : "Кнопка справа";selected:root.mirror;hit=>{root.mirror=!root.mirror;}}
+       ComboBox{width:145px;model:en ? ["Preset 1","Preset 2","Preset 3"] : ["Пресет 1","Пресет 2","Пресет 3"];current-index<=>root.preset-slot;}
+    }
+    HorizontalLayout{height:41px;spacing:10px;
+       Btn{label:en ? "Save preset" : "В пресет";hit=>{action("preset",0);}}
+       Btn{label:en ? "Load preset" : "Из пресета";hit=>{action("load-preset",0);}}
+       Btn{label:en ? "Export" : "Экспорт";hit=>{action("export-art",0);}}
+       Btn{label:en ? "Import" : "Импорт";hit=>{action("import-art",0);}}
+       Btn{label:en ? "Reset" : "Сброс";hit=>{action("default-art",0);}}
+    }
+    Muted{height:28px;text:en ? "Use HEX or R,G,B and press Enter. Save to keep your changes." : "Введите HEX или R,G,B и нажмите Enter. Для сохранения нажмите «Сохранить».";}
+    Rectangle{}
+ }}
+ if section==5:ScrollView{content-height:496px;VerticalLayout{height:496px;padding-right:12px;spacing:9px;
+    HorizontalLayout{height:41px;spacing:8px;
+      for title[i] in (en ? ["No motion","Smooth","Spring","Elastic"] : ["Без анимаций","Плавная","Пружина","Эластичная"]):Btn{label:title;selected:i==motion;hit=>{motion=i;demo.fire();}}
+    }
+    Panel{height:58px;HorizontalLayout{padding:9px;spacing:11px;
+      Label{text:en ? "Speed" : "Скорость";width:86px;}
+      Slider{minimum:50;maximum:160;value<=>tempo;}
+      Label{text:round(tempo)+" %";width:61px;}
+      Rectangle{width:110px;Rectangle{width:17px;height:17px;border-radius:9px;x:65px - 58px*demo.offset;background:Art.accent;}}
+      Btn{width:132px;label:en ? "Play again" : "Повторить";hit=>{demo.fire();}}
+    }}
+    HorizontalLayout{height:35px;spacing:9px;
+       Muted{text:en ? "Tension" : "Жёсткость";width:116px;}Slider{minimum:85;maximum:300;value<=>tension;}
+       Muted{text:round(tension);width:40px;}Muted{text:en ? "Damping" : "Затухание";width:106px;}Slider{minimum:8;maximum:32;value<=>damping;}Muted{text:round(damping);width:38px;}
+    }
+    HorizontalLayout{height:35px;spacing:9px;
+       Muted{text:en ? "Intensity" : "Интенсивность";width:116px;}Slider{minimum:0;maximum:1.5;value<=>intensity;}
+       Muted{text:round(intensity*100)+"%";width:44px;}Muted{text:en ? "Parallax" : "Параллакс";width:106px;}Slider{minimum:0;maximum:1;value<=>parallax;}Muted{text:round(parallax*100)+"%";width:40px;}
+    }
+    HorizontalLayout{height:40px;spacing:12px;
+       Muted{text:en ? "Particles" : "Частицы";}SpinBox{minimum:0;maximum:24;value<=>particles;}
+       Muted{text:en ? "Background FPS" : "Частота фона, FPS";}SpinBox{minimum:10;maximum:60;value<=>fps;}
+    }
+    OptionRow{height:61px;title:en ? "Living landscape" : "Живой пейзаж";hint:en ? "Floating lights on the overview" : "Мягкое движение светлячков на главном экране";value<=>ambient;}
+    HorizontalLayout{spacing:10px;height:61px;
+       OptionRow{height:61px;title:en ? "Power saving" : "Экономия энергии";hint:en ? "Disable effects" : "Отключить эффекты";value<=>eco;}
+       OptionRow{height:61px;title:en ? "On battery" : "При работе от батареи";hint:en ? "Disable effects on battery" : "Приостанавливать эффекты";value<=>battery;}
+    }
+    OptionRow{height:61px;title:en ? "Respect system motion settings" : "Учитывать настройки анимации системы";hint:en ? "Follow Accessibility settings" : "Использовать параметры специальных возможностей";value<=>reduce-motion;}
+    Rectangle{}
+ }}
+ if section==6:ScrollView{content-height:351px;VerticalLayout{height:351px;padding-right:10px;spacing:10px;
+    Muted{text:en ? "Encrypted local vault  ·  SQLite" : "Зашифрованное хранилище  ·  SQLite";height:32px;}
+    Btn{label:en ? "Release cached images and lists" : "Освободить кэш изображений и списков";hit=>{action("clear-cache",0);}}
+    Btn{label:en ? "Create encrypted backup" : "Создать зашифрованную резервную копию";hit=>{action("backup",0);}}
+    Btn{label:en ? "Restore saved backup" : "Восстановить из резервной копии";hit=>{restoring=true;}}
+    if restoring:HorizontalLayout{spacing:9px;height:41px;
+        Label{text:en ? "Replace the current profile?" : "Заменить текущий профиль?";}
+        Btn{width:126px;label:en ? "Cancel" : "Отменить";hit=>{restoring=false;}}
+        Btn{width:156px;label:en ? "Restore" : "Восстановить";selected:true;hit=>{restoring=false;action("restore",0);}}
+    }
+    OptionRow{title:en ? "Activity log" : "Журнал событий";hint:en ? "Keep up to 80 events in memory" : "До 80 событий в памяти приложения";value<=>logging;}
+ Rectangle{}
+ }}
+ if section==7:VerticalLayout{spacing:11px;
+    Label{height:37px;text:en ? "Local proxies  ·  127.0.0.1" : "Локальные прокси  ·  127.0.0.1";font-size:21px;font-weight:600;}
+    Muted{height:44px;wrap:word-wrap;text:en ? "Only while connected. Authentication is required. System proxy settings stay unchanged." : "Работают при подключении. Авторизация обязательна. Системный прокси не меняется.";}
+    HorizontalLayout{height:65px;spacing:12px;
+       OptionRow{height:65px;title:"SOCKS5";hint:en ? "TCP only" : "Только TCP";value<=>local-socks;}
+       SpinBox{width:144px;minimum:1024;maximum:65535;value<=>socks-port;}
+    }
+    HorizontalLayout{height:65px;spacing:12px;
+       OptionRow{height:65px;title:"HTTP";hint:en ? "Local HTTP proxy" : "Локальный HTTP-прокси";value<=>local-http;}
+       SpinBox{width:144px;minimum:1024;maximum:65535;value<=>http-port;}
+    }
+    HorizontalLayout{height:38px;spacing:12px;
+       Label{width:150px;text:en ? "Username" : "Имя пользователя";}
+       LineEdit{text<=>proxy-user;}
+    }
+    HorizontalLayout{height:38px;spacing:12px;
+       Label{width:150px;text:en ? "Password" : "Пароль";}
+       LineEdit{input-type:password;text<=>proxy-password;placeholder-text:en ? "At least 12 characters" : "От 12 символов";}
+    }
+    Muted{height:52px;wrap:word-wrap;text:en ? "Provider routing applies. An explicit proxy cannot identify the original app for split tunneling." : "Действуют правила провайдера. Прокси не определяет исходное приложение для раздельного туннеля.";}
+    Rectangle{}
+ }
+ if section==8:ScrollView{content-height:442px;VerticalLayout{height:442px;padding-right:10px;spacing:10px;
+ OptionRow{height:55px;title:en ? "Connect on launch" : "Подключаться при запуске";hint:en ? "Use the selected server after startup updates" : "Выбранный сервер после обновления подписок";value<=>auto-connect;}
+ OptionRow{height:55px;title:en ? "Retry after tunnel loss" : "Повтор при обрыве туннеля";hint:en ? "One attempt after 8 seconds, never after manual disconnect" : "Одна попытка через 8 секунд, только при обрыве";value<=>retry-lost;}
+ OptionRow{height:60px;title:en ? "Reconnect on wake" : "Переподключаться после сна";hint:en ? "Only during an active session" : "Только при активном сеансе";value<=>retry-wake;}
+ OptionRow{height:60px;title:en ? "Reconnect on adapter change" : "При смене сетевого адаптера";hint:en ? "Two stable readings, 15 seconds apart" : "Две одинаковые пробы с интервалом 15 секунд";value<=>retry-link;}
+ OptionRow{height:60px;title:en ? "Monitor local SOCKS5" : "Контроль отклика SOCKS5";hint:en ? "Requires local SOCKS5. Retry after three failures" : "Нужен локальный SOCKS5. Повтор после трёх ошибок";value<=>watch-socks;}
+ if retry-lost:OptionRow{height:55px;title:en ? "Use a favorite as fallback" : "Резервный сервер из избранного";hint:en ? "Use the lowest saved TCP time in this subscription" : "По лучшему сохранённому TCP в той же подписке";value<=>fallback;}
+ Muted{text:en ? "Applied on next connection" : "Изменения вступят в силу при следующем подключении";height:24px;}
+ Rectangle{}
+ }}
+ if section==9:ScrollView{content-height:458px;VerticalLayout{height:458px;padding-right:10px;spacing:10px;
+ Label{text:en ? "Tunnel DNS · comma-separated IP addresses" : "DNS туннеля · IP-адреса через запятую";height:24px;}
+ LineEdit{text<=>dns;}
+ Muted{height:36px;wrap:word-wrap;text:en ? "Optional Xray DNS over HTTPS when provider DNS is absent. Port 53 interception is optional." : "DoH для запросов самого Xray, если у провайдера нет DNS. Перехват порта 53 включается отдельно.";}
+ LineEdit{text<=>doh;placeholder-text:"https://…/dns-query";}
+ OptionRow{height:60px;title:en ? "Route TUN DNS to Xray" : "Передавать DNS туннеля в Xray";hint:en ? "TCP/UDP 53 · requires a profile without provider DNS" : "TCP/UDP 53 · только для профилей без DNS провайдера";value<=>capture-dns;}
+ if capture-dns:OptionRow{height:60px;title:en ? "FakeDNS · IPv4 instead of DoH" : "FakeDNS · IPv4 вместо DoH";hint:en ? "Experimental. Requires domain detection" : "Экспериментально. Нужно распознавание доменов";value<=>fake-dns;}
+ if capture-dns && fake-dns:Muted{height:42px;wrap:word-wrap;text:en ? "Cached fake addresses can prevent access after disconnect." : "Временные адреса в кэше системы могут нарушить доступ после отключения.";}
+ HorizontalLayout{spacing:8px;Btn{label:"Cloudflare";hit=>{dns="1.1.1.1, 1.0.0.1";}}Btn{label:"Google";hit=>{dns="8.8.8.8, 8.8.4.4";}}Btn{label:"Quad9";hit=>{dns="9.9.9.9, 149.112.112.112";}}}
+ Rectangle{}
+ }}
+ if section==10:ScrollView{content-height:228px;VerticalLayout{height:228px;padding-right:10px;spacing:10px;
+ OptionRow{height:61px;title:en ? "Bypass local networks" : "Обход локальных сетей";hint:en ? "Private and link-local addresses go direct after custom rules" : "Частные и локальные адреса напрямую после ваших правил";value<=>lan-direct;}
+ Btn{label:en ? "Edit rules and priorities" : "Правила и приоритеты";hit=>{page=3;}}
+ Muted{text:en ? "Applied on next connection" : "Изменения вступят в силу при следующем подключении";height:24px;}
+ Rectangle{}
+ }}
+ if section==11:ScrollView{content-height:245px;VerticalLayout{height:245px;padding-right:10px;spacing:10px;
+ OptionRow{title:en ? "Send x-hwid on refresh" : "Отправлять x-hwid при обновлении";hint:en ? "Only to the saved subscription provider" : "Только провайдеру сохранённой подписки";value<=>send-id;}
+ Label{text:"User-Agent";height:21px;}LineEdit{text<=>agent;}
+ Btn{label:en ? "Manage subscriptions" : "Управление подписками";hit=>{page=2;}}
+ Rectangle{}
+ }}
+ if section==12:ScrollView{content-height:245px;VerticalLayout{height:245px;padding-right:10px;spacing:10px;
+ if linux-os:OptionRow{height:60px;title:en ? "Route DNS through TUN" : "Системный DNS через TUN";hint:en ? "Use systemd-resolved while connected" : "Использовать systemd-resolved во время подключения";value<=>guard;}
+ if !linux-os:OptionRow{height:60px;title:en ? "WFP leak filters" : "Фильтры утечек WFP";hint:en ? "DNS and misconfigtun while Xray runs" : "DNS и misconfigtun только во время работы Xray";value<=>guard;}
+ OptionRow{height:61px;title:en ? "Block IPv6 destinations" : "Блокировать назначения IPv6";hint:en ? "First rule for IPv6 addresses. Does not disable IPv6 in the OS." : "Первое правило для адресов IPv6. Настройки системы не меняются.";value<=>block-ipv6;}
+    OptionRow{title:en ? "Private tray" : "Скрывать имена в трее";hint:en ? "Replace server and profile names with numbers" : "Номера вместо названий серверов и профилей";value<=>privacy;}
+ Rectangle{}
+ }}
+ if section==13:ScrollView{content-height:145px;VerticalLayout{height:145px;padding-right:10px;spacing:10px;
+ OptionRow{height:60px;title:en ? "Global shortcuts" : "Глобальные горячие клавиши";hint:en ? "Ctrl + Alt + letter, after restart" : "Ctrl + Alt + буква, после перезапуска";value<=>hotkeys;}
+ if hotkeys:HorizontalLayout{height:35px;spacing:9px;
+   Muted{text:en ? "Show window   Ctrl + Alt +" : "Открыть окно   Ctrl + Alt +";}
+   LineEdit{width:62px;text<=>root.open-key;}
+   Muted{text:en ? "Toggle tunnel   Ctrl + Alt +" : "Туннель   Ctrl + Alt +";}
+   LineEdit{width:62px;text<=>root.toggle-key;}
+ }
+ Rectangle{}
+ }}
+ if section==14:ScrollView{content-height:86px;VerticalLayout{height:86px;padding-right:10px;spacing:10px;
+    OptionRow{title:en ? "Desktop notifications" : "Уведомления системы";hint:en ? "Show connection changes while in tray" : "Изменения состояния подключения в трее";value<=>notify;}
+ Rectangle{}
+ }}
+ if section==15:ScrollView{content-height:338px;VerticalLayout{height:338px;padding-right:10px;spacing:10px;
+ OptionRow{height:60px;title:en ? "Game mode" : "Игровой режим";hint:en ? "No effects or scheduled updates, up to 2 parallel TCP checks" : "Без эффектов и автообновлений, до 2 проверок TCP одновременно";value<=>gaming;}
+ if root.linux-os:OptionRow{height:60px;title:en ? "Shorter direct UDP idle timeout" : "Сокращать простой прямых UDP-сессий";hint:en ? "Selective VPN · 45 s policy unless set by provider" : "Выборочный VPN · 45 с, если нет политики провайдера";value<=>short-udp;}
+ OptionRow{height:60px;title:en ? "Resource monitor" : "Монитор ресурсов";hint:en ? "Show RAM and CPU load on Overview" : "Показывать ОЗУ и загрузку CPU на главном экране";value<=>monitor;}
+ HorizontalLayout{height:40px;spacing:10px;Muted{text:en ? "TCP timeout (s)" : "Тайм-аут TCP (сек.)";}SpinBox{minimum:1;maximum:15;value<=>timeout;}Muted{text:en ? "Parallel checks" : "Параллельных проверок";}SpinBox{minimum:1;maximum:32;value<=>jobs;}}
+ Rectangle{}
+ }}
+ if section==16:ScrollView{content-height:246px;VerticalLayout{height:246px;padding-right:10px;spacing:10px;
+ Panel{height:150px;HorizontalLayout{padding:24px;spacing:22px;
+ Image{width:72px;source:@image-url("art/mark.svg");}
+ VerticalLayout{Label{text:"KITSUNE   /   "+root.build-version;font-size:22px;font-weight:650;}
+ Muted{text:(linux-os ? "Linux x64" : "Windows x64") + "     ·     Rust   /   Slint     ·     Xray";}}
+ }}
+ Muted{text:versions;height:52px;wrap:word-wrap;}
+ Rectangle{}
+ }}
+    HorizontalLayout{height:41px;spacing:10px;
+        Btn{width:115px;label:en ? "Exit" : "Выйти";hit=>{action("exit",0);}}
+        Rectangle{}
+        Btn{width:138px;label:en ? "Cancel" : "Отменить";hit=>{action("cancel",0);}}
+        Btn{width:162px;label:en ? "Save settings" : "Сохранить";selected:true;hit=>{action("settings",0);}}
+    }
+ }
+
+ // Messages use the status slot, never the action row or edit controls.
+ if root.flash=="":HorizontalLayout{height:20px;spacing:8px;
+   Rectangle{width:7px;height:7px;border-radius:4px;background:root.busy ? Art.accent : root.online ? #52cdae : Art.muted;}
+   Muted{text:status;font-size:12px;}
+   if page==0 && monitor && !gaming && !compact:Muted{width:min(420px,parent.width * 0.52);text:resources;horizontal-alignment:right;font-size:12px;}
+ }
+ if root.flash!="":Rectangle{
+    height:max(24px,notice.preferred-height + 6px);background:Art.wash;border-radius:7px;
+    Rectangle{x:0;width:3px;height:parent.height - 6px;background:Art.accent;border-radius:2px;}
+    notice:=Label{x:12px;width:parent.width - 24px;text:root.flash;font-size:13px;wrap:word-wrap;}
+    TouchArea{clicked=>{root.flash="";}}
+ }
+ }}}
+ if root.busy && !root.paused:Rectangle{
+    z:3;x:0;y:0;height:3px;width:parent.width;background:Art.stroke;clip:true;
+    Timer{running:Art.animated && root.download-percent<0;interval:1000ms / min(30,Art.fps);triggered=>{root.work-progress=mod(root.work-progress+root.work-elapsed()/1.6,1);}}
+    Rectangle{height:3px;width:root.download-percent>=0 ? parent.width*root.download-percent/100 : Art.animated ? parent.width*0.3 : parent.width;
+      x:Art.animated && root.download-percent<0 ? (parent.width + self.width)*root.work-progress - self.width : 0px;background:Art.accent;}
+ }
+}

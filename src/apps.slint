@@ -1,0 +1,157 @@
+import { ComboBox, LineEdit, ListView, TextEdit } from "std-widgets.slint";
+import { Art, Label, Muted, Panel, Btn, OptionRow } from "widgets.slint";
+
+export struct AppEntry {
+    title: string, exe: string, path: string, group: string, icon: image
+}
+
+export global AppPicker {
+    in-out property<[AppEntry]> all;
+    in-out property<[AppEntry]> rows;
+    in-out property<[string]> groups;
+    in-out property<int> group;
+    in-out property<string> search;
+    in-out property<string> status;
+    in-out property<string> profiles;
+    in-out property<[string]> names;
+    in-out property<int> profile;
+    in-out property<string> new-profile;
+    in-out property<int> source;
+    in-out property<int> epoch;
+    in-out property<bool> full-path;
+    in-out property<bool> busy;
+    callback command(int);
+    callback toggle(string);
+    pure callback contains(string, string) -> bool;
+}
+
+export component Apps inherits Rectangle {
+    in property<bool> en;
+    in-out property<string> processes;
+    in-out property<string> networks;
+    in-out property<bool> bypass;
+    in-out property<bool> only;
+    private property<bool> confirm;
+    VerticalLayout {
+        spacing: 9px;
+        HorizontalLayout {
+            height: 65px; spacing: 10px;
+            OptionRow {
+                height: 65px;
+                title: root.en ? "Split tunneling" : "Раздельный туннель";
+                hint: root.en ? "Match local processes" : "Правила для приложений";
+                value <=> root.bypass;
+            }
+            OptionRow {
+                height: 65px;
+                title: root.en ? "Only selected via VPN" : "Через VPN только выбранные";
+                hint: root.en ? "Off · selected apps bypass VPN" : "Выкл. · выбранные в обход VPN";
+                value <=> root.only;
+            }
+        }
+        HorizontalLayout {
+            height: 41px; spacing: 7px;
+            ComboBox {
+                width: 172px;
+                model: AppPicker.names;
+                current-index <=> AppPicker.profile;
+                selected(_) => { root.confirm = false; }
+            }
+            Btn { width: 103px; label: root.en ? "Load" : "Загрузить"; hit => { AppPicker.command(4); root.confirm = false; } }
+            Btn {
+                width: 105px;
+                label: root.confirm ? (root.en ? "Confirm" : "Точно?") : (root.en ? "Delete" : "Удалить");
+                hit => {
+                    if root.confirm { AppPicker.command(6); }
+                    root.confirm = !root.confirm;
+                }
+            }
+            LineEdit {
+                text <=> AppPicker.new-profile;
+                placeholder-text: root.en ? "New profile name" : "Имя нового профиля";
+            }
+            Btn { width: 111px; label: root.en ? "Save as" : "Запомнить"; hit => { AppPicker.command(5); root.confirm = false; } }
+        }
+        HorizontalLayout {
+            height: 41px; spacing: 7px;
+            for title[i] in (root.en ? ["Lists", "Running", "Installed"] : ["Списки", "Запущенные", "Установленные"]): Btn {
+                label: title;
+                selected: AppPicker.source == i;
+                hit => { AppPicker.command(i); }
+            }
+            Btn {
+                label: AppPicker.full-path ? (root.en ? "Full path" : "По пути") : (root.en ? "File name" : "По имени");
+                hit => { AppPicker.full-path = !AppPicker.full-path; }
+            }
+            Btn { width: 100px; label: root.en ? "+ File" : "+ Файл"; hit => { AppPicker.command(3); } }
+        }
+        if AppPicker.source == 0: HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 7px;
+                Label { height: 25px; text: root.en ? "File names or paths · one per line" : "Имена или пути · по одному в строке"; }
+                TextEdit { text <=> root.processes; }
+            }
+            VerticalLayout {
+                spacing: 7px;
+                Label { height: 25px; text: root.en ? "IP / CIDR · after custom rules" : "IP / CIDR · после своих правил"; }
+                TextEdit { text <=> root.networks; }
+            }
+        }
+        if AppPicker.source != 0: VerticalLayout {
+            spacing: 7px;
+            HorizontalLayout {
+                height: 35px; spacing: 9px;
+                LineEdit {
+                    text <=> AppPicker.search;
+                    placeholder-text: root.en ? "Search by name, file or folder" : "Поиск по названию, файлу или папке";
+                    edited(_) => { AppPicker.command(7); }
+                }
+                ComboBox {
+                    width: 211px; model: AppPicker.groups; current-index <=> AppPicker.group;
+                    selected(_) => { AppPicker.command(7); }
+                }
+                Muted { width: 62px; horizontal-alignment: center; text: AppPicker.rows.length; }
+            }
+            if AppPicker.rows.length > 0: ListView {
+                for app in AppPicker.rows: Rectangle {
+                    height: 48px;
+                    Rectangle {
+                        private property<bool> chosen: AppPicker.contains(root.processes, AppPicker.full-path ? app.path : app.exe);
+                        height: 45px; border-radius: 9px;
+                        background: self.chosen ? Art.wash : toggle.has-hover ? Art.hover : Art.surface;
+                        animate background { duration: Art.quick; }
+                        accessible-role: button;
+                        accessible-label: app.title + " · " + app.exe;
+                        accessible-action-default => { AppPicker.toggle(AppPicker.full-path ? app.path : app.exe); }
+                        HorizontalLayout {
+                            padding-left: 14px; padding-right: 14px; spacing: 13px;
+                            Image { width: 21px; height: 21px; source: app.icon; }
+                            VerticalLayout {
+                                padding-top: 3px; padding-bottom: 3px;
+                                Label { text: app.title; font-size: 14px; }
+                                Muted { text: app.path; font-size: 12px; }
+                            }
+                            Label { text: toggle.parent-checked ? "✓" : "+"; color: Art.accent; font-size: 20px; width: 24px; }
+                        }
+                        toggle := TouchArea {
+                            mouse-cursor: pointer;
+                            property<bool> parent-checked: parent.chosen;
+                            clicked => { AppPicker.toggle(AppPicker.full-path ? app.path : app.exe); }
+                        }
+                    }
+                }
+            }
+            if AppPicker.rows.length == 0: Panel {
+                Muted { horizontal-alignment: center; text: root.en ? "No applications found" : "Приложения не найдены"; }
+            }
+        }
+        Muted {
+            height: 24px;
+            text: AppPicker.busy ? (root.en ? "Loading applications…" : "Загрузка приложений…")
+                : AppPicker.status != "" ? AppPicker.status
+                : root.only && root.bypass ? (root.en ? "Unrecognized processes will use direct access." : "Неопознанные процессы пойдут напрямую.")
+                : (root.en ? "Case-sensitive. IP exclusions work independently." : "Регистр важен. Исключения IP действуют независимо от списка приложений.");
+        }
+    }
+}

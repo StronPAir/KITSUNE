@@ -1,0 +1,1 @@
+softbuffer 0.4.8 from the local crates.io cache. The Wayland buffer resize path resets age on geometry changes. An age of zero makes Slint repaint the whole buffer. Both rotating buffers receive this independently. Keep partial updates for unchanged geometry. Remove the patch after verifying equivalent upstream behavior on Wayland.
